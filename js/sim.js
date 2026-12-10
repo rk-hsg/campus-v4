@@ -10,7 +10,7 @@ import { touchesStGallen, HSG_STATION, positionOf, stopTimes } from './sbb.js';
 
 const FIRST = ['Lea', 'Mara', 'Jonas', 'Amira', 'Luca', 'Noah', 'Mia', 'Elena', 'Nico', 'Lara', 'Jan', 'Sofia', 'Timo', 'Nina', 'Leon', 'Anna', 'Yannick', 'Selina', 'David', 'Chiara', 'Fabian', 'Laura', 'Marco', 'Julia', 'Sven', 'Alina', 'Robin', 'Tamara', 'Matteo', 'Lena', 'Samuel', 'Jana', 'Gian', 'Aline', 'Joël', 'Valentina', 'Cédric', 'Zoe', 'Florian', 'Hanna', 'Rahel', 'Arian', 'Mehmet', 'Ladina', 'Dario'];
 const LAST = 'ABBCDEFGHKKLMMNRSSTWZ';
-const PROG = ['BWL', 'BWL', 'VWL', 'IA', 'Law', 'CS', 'BLE', 'MBF', 'MACFin', 'SIM', 'MiM'];
+const PROG = ['Assessment', 'BWL', 'VWL', 'IA', 'Law', 'Law & Economics', 'CS', 'MBF', 'MACFin', 'MBI', 'MGM', 'MiMM', 'SIM', 'MiM'];
 const COURSES = ['Corporate Finance', 'Statistik', 'Makro II', 'Privatrecht', 'Marketing', 'Data Science', 'Accounting', 'Community Management', 'Mikro I', 'Programmieren'];
 
 function person(r, id, extra = {}) {

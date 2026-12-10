@@ -139,4 +139,4 @@ export const INTENTS = {
   ride: { label: 'Nur mitfahren', verb: 'nur mitfahren', desc: 'Ich bin da, aber für mich – nicht sichtbar', icon: '🎧', color: '#8c8c8c' },
 };
 
-export const PROGRAMS = ['BWL', 'VWL', 'IA (Internationale Beziehungen)', 'Rechtswissenschaft', 'Computer Science', 'BLE (Law & Economics)', 'MBF', 'MACFin', 'MiM (CEMS)', 'SIM', 'MUG', 'Doktorat', 'Weiterbildung'];
+export const PROGRAMS = ['BWL', 'VWL', 'IA (Internationale Beziehungen)', 'Rechtswissenschaft', 'Law & Economics', 'Assessment', 'Computer Science', 'MBF', 'MACFin', 'MBI', 'MGM', 'MiM (CEMS)', 'MiMM', 'SIM', 'Doktorat', 'Weiterbildung'];
