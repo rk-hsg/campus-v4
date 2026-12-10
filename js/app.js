@@ -21,7 +21,6 @@ const S = {
   theory: ls.get('cc_theory', false),
   waitlist: ls.get('cc_waitlist', []),
   gam: ls.get('cc_gam', true),
-  rail: ls.get('cc_rail', true),
   blocked: ls.get('cc_blocked', []),
   onlyPpl: false,
   sel: null, follow: null,
@@ -208,7 +207,7 @@ function route() {
   $('#map-layer').hidden = !showMap;
   if (showMap) {
     if (!mapCtl) {
-      mapCtl = createMap($('#map'), { dark: next === 'beamer', onTrainClick: openTrain, rail: S.rail, bounds: next === 'beamer' ? PILOT_BOUNDS : PHONE_BOUNDS });
+      mapCtl = createMap($('#map'), { dark: next === 'beamer', onTrainClick: openTrain, bounds: next === 'beamer' ? PILOT_BOUNDS : PHONE_BOUNDS });
       window.CCmap = mapCtl; // Debug
       recompute();
     }
@@ -617,7 +616,6 @@ function vKarte() {
     <div class="map-tools">
       <button class="glass tool ${S.onlyPpl ? 'on' : ''}" data-act="only-ppl" title="Nur Züge mit Mitgliedern">👥</button>
       <button class="glass tool ${S.demo ? 'on' : ''}" data-act="toggle-demo" title="Demo-Pendler ein/aus">🧪</button>
-      <button class="glass tool ${S.rail ? 'on' : ''}" data-act="toggle-rail" title="Schienennetz">🛤️</button>
       ${me()?.board ? '<button class="glass tool" data-act="show-mine" title="Mein Zug">📍</button>' : ''}
       <button class="glass tool" data-act="fit-home" title="Pilotstrecke ZH–SG">🎯</button>
       <button class="glass tool" data-act="fit-ch" title="Ganze Schweiz">🇨🇭</button>
@@ -925,7 +923,6 @@ async function onClick(e) {
     case 'fit-home': mapCtl?.fitBounds(PHONE_BOUNDS); break;
     case 'only-ppl': S.onlyPpl = !S.onlyPpl; recompute(); render(true); break;
     case 'toggle-demo': S.demo = !S.demo; ls.set('cc_demo', S.demo); recompute(); render(true); toast(S.demo ? '🧪 Demo-Pendler sichtbar (klar markiert)' : 'Nur echte Mitglieder'); break;
-    case 'toggle-rail': S.rail = !S.rail; ls.set('cc_rail', S.rail); mapCtl?.toggleRail(S.rail); render(true); break;
     case 'toggle-theory': S.theory = !S.theory; ls.set('cc_theory', S.theory); render(true); break;
     case 'toggle-gam': S.gam = !(S.gam && me()?.gam !== false); ls.set('cc_gam', S.gam); await S.store.update(`members/${meId()}`, { gam: S.gam }); break;
     case 'net-retry': refreshNetwork(true); break;
