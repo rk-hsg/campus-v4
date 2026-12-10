@@ -168,9 +168,12 @@ const pplOn = (k) => {
   if (sbb.trainEnd(t) < clock.now()) return [];
   return [...realOnTrain(k), ...(S.demo ? demoPassengers(t) : [])];
 };
+// Datenschutz: vor dem Einsteigen nur anonyme Absichts-Punkte + Anzahl (keine Initialen)
 function miniStack(list, withCount = true) {
   if (!list.length) return '';
-  const vis = list.slice(0, 3).map((p) => (p.intent === 'ride' ? '<i class="ms anon"></i>' : `<i class="ms" style="--c:${colorFor(p.name)};--r:${INTENTS[p.intent].color}">${esc(firstLetter(p.name))}</i>`)).join('');
+  const vis = list.slice(0, 3).map((p) => (p.intent === 'ride'
+    ? '<i class="ms anon"></i>'
+    : `<i class="ms" style="--c:${INTENTS[p.intent].color};--r:${INTENTS[p.intent].color}"></i>`)).join('');
   return `<span class="mstack">${vis}${list.length > 3 ? `<i class="ms more">+${list.length - 3}</i>` : ''}</span>${withCount ? `<small>${list.length} an Bord</small>` : ''}`;
 }
 
@@ -192,7 +195,7 @@ function route() {
   const known = ['heute', 'karte', 'strecke', 'profil', 'beamer', 'theorie', 'join', 'einsteigen'];
   let next = known.includes(r) ? r : (me() ? 'heute' : 'join');
   if (!me() && !['join', 'beamer', 'theorie', 'karte'].includes(next)) next = 'join';
-  if (next === 'join' && !S.j) S.j = { step: 0, intent: 'learn', program: PROGRAMS[0], sem: 3 };
+  if (next === 'join' && !S.j) S.j = { step: 0, intent: 'talk', program: PROGRAMS[0], sem: 3 };
   if (next === 'einsteigen' && (!S.j || S.j.mode !== 'board')) {
     const h = me()?.home;
     S.j = { mode: 'board', step: 3, stations: h ? [{ id: h.id, name: h.n }] : [] };
@@ -211,7 +214,8 @@ function route() {
     }
     mapCtl.setDark(next === 'beamer');
     mapCtl.start();
-    if (next === 'beamer') { refreshNetwork(true); setTimeout(() => fitPilotBeamer(), 120); }
+    setTimeout(() => mapCtl?.map.invalidateSize(), 120);
+    if (next === 'beamer') { refreshNetwork(true); setTimeout(() => fitPilotBeamer(), 150); }
   } else mapCtl?.stop();
   if (next === 'join' && S.j?.step === 4 && S.j.station) loadDeps(S.j.station);
   render(true);
@@ -302,7 +306,7 @@ function vJoin() {
       <img src="assets/logo.svg" class="hero-logo" alt="Campus Commuters Logo">
       <h1>Campus Commuters</h1>
       <p class="slogan">«Aus Pendelzeit wird gemeinsame Zeit.»</p>
-      <p class="lead">Sieh, wer aus der HSG in deinem Zug sitzt – und ob die Person <b>lernen</b>, <b>reden</b> oder einfach <b>mitfahren</b> will.</p>
+      <p class="lead">Sieh, wer aus der HSG in deinem Zug sitzt – und ob die Person <b>reden</b>, <b>lernen</b> oder einfach <b>mitfahren</b> will.</p>
       <div class="hero-stats"><div><b>${n}</b><small>Mitglieder</small></div><div><b>${countActiveTrains()}</b><small>Züge mit HSG an Bord</small></div><div><b data-clock></b><small>${clock.isLive ? 'live' : 'Szenario'}</small></div></div>
       <button class="btn big" data-act="j-next">Jetzt einsteigen</button>
       <a class="link" href="#/karte">Erst mal die Live-Karte ansehen →</a>
@@ -320,7 +324,7 @@ function vJoin() {
     body = `<h2>Was machst du im Zug?</h2><p class="muted">Deine Absicht ist der wichtigste Filter – niemand wird gestört, der seine Ruhe will.</p>
       <div class="intents">${Object.entries(INTENTS).map(([k, v]) => `<button class="intent ${j.intent === k ? 'on' : ''}" data-act="j-intent" data-v="${k}"><span class="ic">${v.icon}</span><span><b>${v.label}</b><small>${v.desc}</small></span><i class="radio"></i></button>`).join('')}</div>
       <button class="btn big" data-act="j-next">Weiter</button>
-      ${th('participation')}${th('personas')}`;
+      ${th('participation')}${th('personas')}${th('paradox')}`;
   } else if (j.step === 3) {
     const st = j.stations || [];
     body = `<h2>${boarding ? 'Wo steigst du ein?' : 'Wo bist du gerade?'}</h2><p class="muted">Wir brauchen nur den Bahnhof – kein Live-Standort wird gespeichert.</p>
@@ -346,20 +350,24 @@ function vJoin() {
           <span class="mini-ppl">${miniStack(p)}</span></button>`;
       }).join('')}</div>
       ${!list.length && !d.loading && !d.error ? '<p class="note">Keine Zugabfahrten gefunden. Ist das ein Bus-/Tramhalt? Wähle einen Bahnhof.</p>' : ''}
-      ${th('bki')}`;
+      ${th('bki')}${th('socialproof')}`;
   } else if (j.step === 5) {
     const t = trainFor(j.train); const s = t ? stopOf(t, j.station.id) : null;
     const p = t ? pplOn(t.k) : [];
     const c = countIntents(p);
-    const learnW = p.filter((x) => x.intent === 'learn' && x.wagon).map((x) => x.wagon);
-    const popular = learnW.length ? +Object.entries(learnW.reduce((a, w) => ((a[w] = (a[w] || 0) + 1), a), {})).sort((a, b) => b[1] - a[1])[0][0] : null;
+    const activeIntent = (boarding ? me()?.intent : j.intent) || 'talk';
+    const targetIntent = activeIntent === 'ride' ? null : activeIntent;
+    const matchW = targetIntent ? p.filter((x) => x.intent === targetIntent && x.wagon).map((x) => x.wagon) : [];
+    const popular = matchW.length ? +Object.entries(matchW.reduce((a, w) => ((a[w] = (a[w] || 0) + 1), a), {})).sort((a, b) => b[1] - a[1])[0][0] : null;
+    const popLabel = targetIntent === 'learn' ? 'Lernenden' : 'zum Reden';
     body = `<h2>Fast drin!</h2>
       ${t ? `<div class="card trainhead">${lineBadge(t)} <b>${hm(s.d)} ${esc(j.station.name)} → ${esc(t.to)}</b><small>Gleis ${esc(s.pl || '–')} · ${delayTag(s)} · Ankunft ${hm(sbb.trainEnd(t))}</small></div>` : ''}
-      ${p.length ? `<div class="card"><b>${p.length} Mitglied${p.length > 1 ? 'er' : ''} an Bord</b><div class="chips">${c.learn ? chip('learn', c.learn) : ''}${c.talk ? chip('talk', c.talk) : ''}${c.ride ? chip('ride', c.ride) : ''}</div>${popular ? `<p class="muted small">Die meisten Lernenden sitzen in Wagen ${popular}.</p>` : ''}</div>` : '<div class="card"><b>Du bist die erste Person aus der Community in diesem Zug.</b><p class="muted small">Pionierarbeit! Andere sehen dich ab jetzt.</p></div>'}
+      ${p.length ? `<div class="card"><b>${p.length} Mitglied${p.length > 1 ? 'er' : ''} an Bord</b><div class="chips">${c.learn ? chip('learn', c.learn) : ''}${c.talk ? chip('talk', c.talk) : ''}${c.ride ? chip('ride', c.ride) : ''}</div>${popular ? `<p class="muted small">Die meisten ${popLabel} sitzen in Wagen ${popular}.</p>` : ''}</div>` : '<div class="card"><b>Du bist die erste Person aus der Community in diesem Zug.</b><p class="muted small">Pionierarbeit! Andere sehen dich ab jetzt.</p></div>'}
       <h3>In welchem Wagen sitzt du? <small class="muted">(optional)</small></h3>
       <div class="wagons">${Array.from({ length: 12 }, (_, i) => i + 1).map((w) => `<button class="wg ${j.wagon === w ? 'on' : ''} ${w === popular ? 'pop' : ''}" data-act="j-wagon" data-v="${w}">${w}</button>`).join('')}<button class="wg wide ${j.wagon === 0 ? 'on' : ''}" data-act="j-wagon" data-v="0">weiss nicht</button></div>
       ${!boarding ? `<label class="check"><input type="checkbox" id="j-rules" ${j.rules ? 'checked' : ''}><span>Ich halte mich an die <button class="link inline" data-act="netiquette">Netiquette</button>: respektvoll im Chat <i>und</i> im Zug.</span></label>` : ''}
-      <button class="btn big board" data-act="j-finish" ${!boarding && !j.rules ? 'disabled' : ''}>🚆 Einsteigen</button>`;
+      <button class="btn big board" data-act="j-finish" ${!boarding && !j.rules ? 'disabled' : ''}>🚆 Einsteigen</button>
+      ${th('cues')}`;
   }
   return `<section class="join step-${j.step}">${back}${bar}<div class="join-body">${body}</div></section>`;
 }
@@ -481,17 +489,19 @@ function vHeute() {
   if (onTrain) {
     const p = pplOn(t.k).filter((x) => !S.blocked.includes(x.id));
     const c = countIntents(p);
-    const learners = p.filter((x) => x.intent === 'learn' && !x.me && x.wagon);
-    const lw = learners.length ? +Object.entries(learners.reduce((a, x) => ((a[x.wagon] = (a[x.wagon] || 0) + 1), a), {})).sort((a, b) => b[1] - a[1])[0][0] : null;
+    const matchIntent = m.intent === 'ride' ? null : m.intent;
+    const peers = matchIntent ? p.filter((x) => x.intent === matchIntent && !x.me && x.wagon) : [];
+    const mw = peers.length ? +Object.entries(peers.reduce((a, x) => ((a[x.wagon] = (a[x.wagon] || 0) + 1), a), {})).sort((a, b) => b[1] - a[1])[0][0] : null;
     const others = p.filter((x) => !x.me).length;
+    const sitBtn = mw && m.board.wagon !== mw;
     aboard = `<section class="card">
-      <div class="card-h"><h3>${p.length} Mitglied${p.length === 1 ? '' : 'er'} an Bord</h3>${lw ? `<small>Lernende in Wagen ${lw}</small>` : ''}</div>
+      <div class="card-h"><h3>${p.length} Mitglied${p.length === 1 ? '' : 'er'} an Bord</h3>${mw ? `<small>${m.intent === 'learn' ? 'Lernende' : 'Zum Reden'} in Wagen ${mw}</small>` : ''}</div>
       <div class="chips">${c.learn ? chip('learn', c.learn) : ''}${c.talk ? chip('talk', c.talk) : ''}${c.ride ? chip('ride', c.ride) : ''}</div>
       ${peopleList(p, t)}
       ${!others ? '<p class="muted small">Noch niemand sonst – du bist sichtbar für alle, die zusteigen. Teile den Link mit Mitpendelnden!</p>' : ''}
-      ${lw && m.intent === 'learn' && m.board.wagon !== lw ? `<button class="btn big" data-act="sit-learn" data-w="${lw}">Zum Lernen dazusetzen · Wagen ${lw}</button>` : ''}
-      ${others && m.intent === 'talk' ? '<button class="btn big" data-act="focus-chat">👋 Hallo sagen</button>' : ''}
-      ${th('bki')}${th('network')}
+      ${sitBtn ? `<button class="btn big" data-act="sit-learn" data-w="${mw}">Zum ${m.intent === 'learn' ? 'Lernen' : 'Reden'} dazusetzen · Wagen ${mw}</button>` : ''}
+      ${others && m.intent === 'talk' ? `<button class="btn big${sitBtn ? ' ghost' : ''}" data-act="focus-chat">👋 Hallo sagen</button>` : ''}
+      ${th('bki')}${th('network')}${th('socialproof')}
     </section>
     ${chatBox(`train-${t.k}`, `Zug-Chat · ${sbb.lineLabel(t)} → ${t.to}`, 'Nur für Mitglieder in diesem Zug · verschwindet nach der Fahrt', 'comm')}`;
   }
@@ -538,7 +548,7 @@ function gamCard(m, compact) {
     ${compact ? '' : `<div class="lifecycle">${['Beobachter', 'Mitpendler', 'Stammgast', 'Streckenhost'].map((s, i) => `<div class="lc ${i <= stage ? 'on' : ''}"><i></i><small>${s}</small></div>`).join('')}</div>
       ${stage === 2 && m.role !== 'host' ? '<button class="btn small" data-act="become-host">Streckenhost werden</button>' : ''}${th('roles')}`}
     <div class="badges">${badges.slice(0, compact ? 4 : 99).map((b) => `<span class="badge ${b.on ? 'on' : ''}" title="${esc(b.desc)}"><i>${b.icon}</i><small>${esc(b.name)}</small></span>`).join('')}</div>
-    ${compact ? '' : th('nudging')}
+    ${compact ? '' : `${th('nudging')}${th('bestpractice')}`}
   </section>`;
 }
 function stageOf(m) {
@@ -630,15 +640,19 @@ function openTrain(k) {
   const p = pplOn(k);
   const pos = sbb.positionOf(t);
   const nextIdx = pos.state === 'moving' ? pos.idx + 1 : pos.idx;
-  const canBoard = me() && pos.state !== 'arrived';
+  const inThisTrain = me()?.board?.k === k;
+  const showPeople = inThisTrain || S.route === 'beamer';
+  const canBoard = me() && !inThisTrain && pos.state !== 'arrived';
   const c = countIntents(p);
   sheet(`<div class="sheet-h">${lineBadge(t)}<h3>→ ${esc(t.to)}</h3><button class="x" data-act="close-sheet">×</button></div>
     <p class="muted" data-nextstop="${esc(t.k)}"></p>
     <div class="prog small" data-prog="${esc(t.k)}"><div class="prog-track">${t.s.map((s, i) => `<i style="left:${(stopFrac(t, i) * 100).toFixed(2)}%"></i>`).join('')}<span class="prog-fill"></span><span class="prog-train">🚆</span></div><div class="prog-ends"><small>${esc(t.s[0].n)}</small><small>${esc(t.s[t.s.length - 1].n)}</small></div></div>
-    ${p.length ? `<div class="chips">${c.learn ? chip('learn', c.learn) : ''}${c.talk ? chip('talk', c.talk) : ''}${c.ride ? chip('ride', c.ride) : ''}</div>${peopleList(p, t)}` : '<p class="muted">Noch keine Mitglieder in diesem Zug.</p>'}
-    <details class="stops"><summary>Alle Halte (${t.s.length})</summary><ol>${t.s.map((s, i) => `<li class="${i < nextIdx ? 'past' : ''}"><b>${hm(s.a || s.d)}</b> ${esc(s.n)} ${i ? '' : ''}${(s.dl || 0) > 0 ? `<span class="late">+${s.dl}'</span>` : ''}</li>`).join('')}</ol></details>
+    ${p.length
+      ? `<div class="chips">${c.learn ? chip('learn', c.learn) : ''}${c.talk ? chip('talk', c.talk) : ''}${c.ride ? chip('ride', c.ride) : ''}</div>${showPeople ? peopleList(p, t) : `<p class="muted small">🔒 <b>${p.length} Mitglied${p.length > 1 ? 'er' : ''} an Bord.</b> Aus Datenschutzgründen siehst du Namen erst, wenn du selbst in diesem Zug eingecheckt bist.</p>`}`
+      : '<p class="muted">Noch keine Mitglieder in diesem Zug.</p>'}
+    <details class="stops"><summary>Alle Halte (${t.s.length})</summary><ol>${t.s.map((s, i) => `<li class="${i < nextIdx ? 'past' : ''}"><b>${hm(s.a || s.d)}</b> ${esc(s.n)} ${(s.dl || 0) > 0 ? `<span class="late">+${s.dl}'</span>` : ''}</li>`).join('')}</ol></details>
     ${canBoard ? `<button class="btn big" data-act="board-here" data-k="${esc(k)}" data-i="${Math.min(nextIdx, t.s.length - 2)}">Ich sitze in diesem Zug</button>` : ''}
-    ${th('info')}`);
+    ${th('info')}${th('governance')}`);
   tickLive();
 }
 
@@ -683,17 +697,17 @@ function vStrecke() {
           <small class="muted">${n} / ${r.goal} für Streckenstart</small></div>
           <button class="btn small ${on ? '' : 'ghost'}" data-act="waitlist" data-id="${r.id}">${on ? '✓ Vorgemerkt' : 'Vormerken'}</button>
         </div>`;
-      }).join('')}</div>
+      }).join('')}</div>${th('ikea')}
     </section>
     <section class="card ritual"><div class="card-h"><small class="eyebrow">RITUAL</small><span class="pill">jede Woche</span></div>
       <h3>${esc(SETTINGS.ritual.title)}</h3><p class="muted small">Host: ${esc(SETTINGS.ritual.host)} · ${esc(SETTINGS.ritual.note)}</p>
       <div class="stack">${['Mara K.', 'Jonas S.', 'Amira H.', ...Object.keys(ritual).map((u) => S.members[u]?.name || '?')].slice(0, 6).map((n) => `<span class="av sm" style="--c:${colorFor(n)}">${esc(initials(n))}</span>`).join('')}<small>${inRitual ? 'Du und ' + (ritualN - 1) : ritualN} dabei</small></div>
-      <button class="btn ${inRitual ? 'ghost' : ''}" data-act="ritual">${inRitual ? '✓ Ich bin dabei' : 'Beim Lernzug mitmachen'}</button>${th('coldstart')}</section>
+      <button class="btn ${inRitual ? 'ghost' : ''}" data-act="ritual">${inRitual ? '✓ Ich bin dabei' : 'Beim Lernzug mitmachen'}</button>${th('coldstart')}${th('soc')}</section>
     <section class="card"><small class="eyebrow">NÄCHSTER STAMMTISCH</small><h3>${esc(SETTINGS.stammtisch.when)} · ${esc(SETTINGS.stammtisch.where)}</h3>
       <p class="muted small">${esc(SETTINGS.stammtisch.note)}</p>
       <div class="row"><button class="btn ${my === 'yes' ? '' : 'ghost'}" data-act="rsvp" data-v="yes">${my === 'yes' ? '✓ ' : ''}Ich komme</button><button class="btn ${my === 'maybe' ? '' : 'ghost'}" data-act="rsvp" data-v="maybe">Vielleicht</button></div>
       <p class="muted small">${yes} kommen · ${maybe} vielleicht</p>${th('network')}</section>
-    <section class="card rules"><h3>📜 Netiquette der Strecke</h3><ol><li>Respekt im Chat <b>und</b> im Zug.</li><li>«Nur mitfahren» heisst: in Ruhe lassen.</li><li>Kein Live-Standort, nur «welcher Zug».</li><li>Probleme melden: an Hosts <b>und</b> an die zentrale Stelle.</li><li>Nur eigene oder frei lizenzierte Unterlagen teilen.</li></ol>${th('governance')}${th('empowerment')}</section>
+    <section class="card rules"><h3>📜 Netiquette der Strecke</h3><ol><li>Respekt im Chat <b>und</b> im Zug.</li><li>«Nur mitfahren» heisst: in Ruhe lassen.</li><li>Kein Live-Standort, nur «welcher Zug».</li><li>Probleme melden: an Hosts <b>und</b> an die zentrale Stelle.</li><li>Nur eigene oder frei lizenzierte Unterlagen teilen.</li></ol>${th('governance')}${th('empowerment')}${th('cues')}</section>
     ${chatBox(`route-${SETTINGS.pilotRoute.id}`, 'Gruppe', 'Asynchron planen: Wer kommt morgen? Wo hat\'s Platz?', 'comm')}
   </div>`;
 }
@@ -720,7 +734,7 @@ function vProfil() {
       ${toggleRow('toggle-gam', S.gam && m.gam !== false, 'Gamification', 'Streaks & Badges – jederzeit abschaltbar')}
       <div class="row wrap"><a class="btn small ghost" href="#/theorie">🎓 Alle Konzepte</a><a class="btn small ghost" href="#/beamer">📽️ Beamer-Modus</a><button class="btn small ghost" data-act="scenario">${clock.isLive ? '⏩ Szenario «Lea, Di 07:07»' : '⏹ Szenario beenden'}</button><button class="btn small ghost" data-act="invite">🌉 Einladen</button></div>
     </section>
-    <section class="card"><h3>Datenschutz</h3><p class="muted small">Gespeichert: Vorname, Initiale, Studiengang, Semester, Absicht, Heimatbahnhof, aktueller Zug & Wagen. <b>Nicht</b> gespeichert: GPS-Position, Kontakte, Telefonnummer. Speicherort: ${S.store.mode === 'firebase' ? 'Firebase (EU-Rechenzentrum)' : 'nur dieses Gerät'}.</p>
+    <section class="card"><h3>Datenschutz</h3><p class="muted small">Gespeichert: Vorname, Initiale, Studiengang, Semester, Absicht, Heimatbahnhof, aktueller Zug & Wagen. <b>Nicht</b> gespeichert: GPS-Position, Kontakte, Telefonnummer. Auf der Karte erscheinen fremde Züge nur als Anzahl – Namen erst, wenn du im selben Zug sitzt. Speicherort: ${S.store.mode === 'firebase' ? 'Firebase (EU-Rechenzentrum)' : 'nur dieses Gerät'}.</p>
       <button class="btn small danger" data-act="delete-me">Mein Konto & alle Daten löschen</button>${th('governance')}</section>
     <p class="foot">Campus Commuters · Gruppe 8 · Community Management HS26 · <span id="mode-badge2">${S.store.mode === 'firebase' ? 'Live-Backend' : 'Lokaler Modus'}</span></p>
   </div>`;
@@ -886,14 +900,14 @@ async function onClick(e) {
     case 'j-wagon': j.wagon = +el.dataset.v; render(true); break;
     case 'j-skip': j.station = null; j.train = null; j.step = 5.5; finishJoinNoTrain(); break;
     case 'j-finish': if (j.mode !== 'board' && !j.rules) return; await finishJoin(true); break;
-    case 'netiquette': sheet(`<div class="sheet-h"><h3>Netiquette</h3><button class="x" data-act="close-sheet">×</button></div><ol class="rules-ol"><li>Respektvoll im Chat <b>und</b> im Zug.</li><li>Wer «nur mitfahren» angibt, wird nicht angesprochen.</li><li>Kein Live-Standort – nur der Zug ist sichtbar, und nur während der Fahrt.</li><li>Probleme melden: an Streckenhosts und an die zentrale Admin-Stelle (auch wenn ein Host beteiligt ist).</li><li>Nur eigene oder frei lizenzierte Lernunterlagen teilen (Urheberrecht).</li><li>Keine KI-Bots im Chat: Hier schreiben Menschen.</li></ol>`); break;
+    case 'netiquette': sheet(`<div class="sheet-h"><h3>Netiquette</h3><button class="x" data-act="close-sheet">×</button></div><ol class="rules-ol"><li>Respektvoll im Chat <b>und</b> im Zug.</li><li>Wer «nur mitfahren» angibt, wird nicht angesprochen.</li><li>Kein Live-Standort – nur der Zug ist sichtbar, und nur während der Fahrt.</li><li>Probleme melden: an Streckenhosts und an die zentrale Admin-Stelle (auch wenn ein Host beteiligt ist).</li><li>Nur eigene oder frei lizenzierte Lernunterlagen teilen (Urheberrecht).</li><li>Keine KI-Teilnehmer im Chat – ein optionaler Brücken-Bot ist stets klar gekennzeichnet (Art. 50 KI-VO).</li></ol>`); break;
     case 'theory': theorySheet(el.dataset.id); break;
     case 'close-sheet': closeSheet(); break;
     case 'alight': await S.store.update(`members/${meId()}`, { board: null }); toast('Ausgestiegen – bis zur nächsten Fahrt!'); break;
     case 'sit-learn': {
       const b = { ...me().board, wagon: +el.dataset.w };
       await S.store.update(`members/${meId()}`, { board: b });
-      toast(`Wagen ${el.dataset.w} – die anderen sehen jetzt, dass du dazukommst 📖`, 'ok'); break;
+      toast(`Wagen ${el.dataset.w} – die anderen sehen jetzt, dass du dazukommst ${me().intent === 'learn' ? '📖' : '💬'}`, 'ok'); break;
     }
     case 'focus-chat': $('.chat-in input')?.focus(); break;
     case 'quick-board': {

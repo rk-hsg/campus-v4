@@ -22,7 +22,7 @@
 html, body { margin: 0; height: 100%; }
 body { font-family: Inter, -apple-system, 'Segoe UI', Roboto, sans-serif; color: var(--ink); background: var(--bg); font-size: 15px; line-height: 1.45; -webkit-font-smoothing: antialiased; font-feature-settings: 'cv11', 'ss01'; }
 @media (min-width: 700px) {
-  body:not([data-route="karte"]):not([data-route="beamer"]) { background: radial-gradient(1200px 600px at 20% -10%, #dfeadf 0, transparent 60%), radial-gradient(900px 500px at 110% 110%, #e9e1cf 0, transparent 55%), var(--bg); }
+  body:not([data-route="beamer"]) { background: radial-gradient(1200px 600px at 20% -10%, #dfeadf 0, transparent 60%), radial-gradient(900px 500px at 110% 110%, #e9e1cf 0, transparent 55%), var(--bg); }
 }
 h1, h2, h3 { margin: 0 0 .3em; letter-spacing: -.02em; line-height: 1.15; }
 h1 { font-size: 26px; font-weight: 750; } h2 { font-size: 22px; font-weight: 720; } h3 { font-size: 16px; font-weight: 680; }
@@ -140,7 +140,7 @@ body[data-route="join"] #view, body[data-route="einsteigen"] #view { padding-bot
 .wg { background: #fff; border: 1.5px solid var(--line); border-radius: 12px; padding: 11px 0; font-weight: 700; font-size: 16px; position: relative; }
 .wg.wide { grid-column: span 6; font-weight: 600; font-size: 14px; }
 .wg.on { background: var(--g700); color: #fff; border-color: var(--g700); }
-.wg.pop::after { content: '📖'; position: absolute; top: -8px; right: -5px; font-size: 13px; }
+.wg.pop::after { content: '★'; position: absolute; top: -8px; right: -4px; font-size: 13px; color: var(--g700); }
 .check { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0; font-size: 14px; }
 .check input { width: 20px; height: 20px; accent-color: var(--g700); margin-top: 1px; flex: none; }
 .trainhead b { display: block; font-size: 17px; margin: 4px 0; }
@@ -290,7 +290,12 @@ body[data-route="heute"] .mode-badge, body[data-route="strecke"] .mode-badge, bo
 #map-layer { position: fixed; inset: 0; z-index: 0; }
 #map { position: absolute; inset: 0; }
 body[data-route="beamer"] #map { background: #0e1110; }
-body[data-route="karte"] #view, body[data-route="beamer"] #view { max-width: none; position: fixed; inset: 0; pointer-events: none; padding: 0; z-index: 500; }
+/* Karte am PC in der 460px-App-Spalte halten */
+body[data-route="karte"] #map-layer, body[data-route="karte"] #view { width: min(100%, var(--w)); max-width: var(--w); left: 0; right: 0; top: 0; bottom: 0; margin: 0 auto; }
+body[data-route="karte"] #map-layer { box-shadow: var(--sh-lg); }
+body[data-route="karte"] #view { position: fixed; pointer-events: none; padding: 0; z-index: 500; }
+/* Beamer bleibt Vollbild */
+body[data-route="beamer"] #view { max-width: none; position: fixed; inset: 0; pointer-events: none; padding: 0; z-index: 500; }
 body[data-route="karte"] #view > *, body[data-route="beamer"] #view > * { pointer-events: none; }
 .map-ui > *, .beamer > * { pointer-events: auto; }
 .map-ui { position: absolute; inset: 0; pointer-events: none !important; }

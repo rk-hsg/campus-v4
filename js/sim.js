@@ -20,7 +20,8 @@ function person(r, id, extra = {}) {
     name: `${pick(r, FIRST)} ${pick(r, LAST.split(''))}.`,
     program: pick(r, PROG), sem: 1 + Math.floor(r() * 6),
     course: pick(r, COURSES),
-    intent: intentRoll < 0.5 ? 'learn' : intentRoll < 0.8 ? 'talk' : 'ride',
+    // Verteilung angelehnt an Umfrage (Folie 3): mehrheitlich Reden, danach Lernen & Mitfahren
+    intent: intentRoll < 0.60 ? 'talk' : intentRoll < 0.80 ? 'learn' : 'ride',
     wagon: 1 + Math.floor(r() * 12),
     role: 'member',
     ...extra,

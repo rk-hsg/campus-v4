@@ -1,8 +1,10 @@
 // ---------------------------------------------------------------------------
 // Campus Commuters · map.js
-// Animierte Schweiz-Karte: Züge fahren fahrplan-/verspätungsbasiert, Mitglieder
-// an Bord erscheinen als Initialen-Bubbles (ab 5 Personen als Zähler-Kreis mit
-// Absichts-Ring: grün = lernen, orange = reden, grau = nur mitfahren).
+// Animierte Schweiz-Karte: Züge fahren fahrplan-/verspätungsbasiert.
+// Datenschutz: In der normalen Kartenansicht zeigen fremde Züge nur den
+// anonymen Zähler-Kreis mit Absichts-Ring (grün = lernen, orange = reden,
+// grau = nur mitfahren). Initialen erscheinen nur im eigenen Zug sowie im
+// Live-Beamer-Modus (bis 4 Personen).
 // ---------------------------------------------------------------------------
 /* global L */
 import { clock, esc, firstLetter, colorFor, INTENTS } from './util.js';
@@ -34,7 +36,7 @@ export function bubblesHTML(members, { max = 4 } = {}) {
   const a = (c.learn / n) * 360, b = a + (c.talk / n) * 360;
   const grad = `conic-gradient(${INTENTS.learn.color} 0 ${a}deg, ${INTENTS.talk.color} ${a}deg ${b}deg, #9a9a9a ${b}deg 360deg)`;
   const me = members.some((m) => m.me);
-  return `<b class="pc${me ? ' pc-me' : ''}" style="background:${grad}" title="${n} Mitglieder an Bord"><span>${n >= 10 ? n : n}</span></b>`;
+  return `<b class="pc${me ? ' pc-me' : ''}" style="background:${grad}" title="${n} Mitglieder an Bord"><span>${n}</span></b>`;
 }
 
 export function createMap(el, opts = {}) {
@@ -74,19 +76,21 @@ export function createMap(el, opts = {}) {
   let running = false, lastFrame = 0;
   const flashes = new Map();
 
-  function sigOf(key, ppl) { return (ppl || []).map((p) => p.id + p.intent + (p.me ? 'm' : '')).join(',') + (key === state.mine ? '*' : '') + (flashes.has(key) ? 'f' : '') + (key === state.selected ? 's' : ''); }
+  function sigOf(key, ppl) { return (ppl || []).map((p) => p.id + p.intent + (p.me ? 'm' : '')).join(',') + (key === state.mine ? '*' : '') + (dark ? 'd' : '') + (flashes.has(key) ? 'f' : '') + (key === state.selected ? 's' : ''); }
 
   function iconFor(t, ppl) {
     const has = ppl && ppl.length;
-    const cls = ['tm', isLong(t) ? 'tm-long' : 'tm-reg', has ? 'tm-has' : '', t.k === state.mine ? 'tm-mine' : '', flashes.has(t.k) ? 'tm-flash' : '', t.k === state.selected ? 'tm-sel' : ''].join(' ');
+    const isMine = t.k === state.mine;
+    const cls = ['tm', isLong(t) ? 'tm-long' : 'tm-reg', has ? 'tm-has' : '', isMine ? 'tm-mine' : '', flashes.has(t.k) ? 'tm-flash' : '', t.k === state.selected ? 'tm-sel' : ''].join(' ');
     const label = has || t.k === state.selected ? `<em class="tm-lbl">${esc(lineLabel(t))}</em>` : '';
-    return L.divIcon({ className: 'tm-wrap', iconSize: [0, 0], html: `<div class="${cls}"><i class="tm-arrow"></i>${label}${has ? `<div class="tm-ppl">${bubblesHTML(ppl)}</div>` : ''}</div>` });
+    // Datenschutz: auf #/karte nur aggregierter Zähler-Kreis (max: 0), ausser im eigenen Zug (isMine) oder im Beamer-Modus (dark)
+    return L.divIcon({ className: 'tm-wrap', iconSize: [0, 0], html: `<div class="${cls}"><i class="tm-arrow"></i>${label}${has ? `<div class="tm-ppl">${bubblesHTML(ppl, { max: (isMine || dark) ? 4 : 0 })}</div>` : ''}</div>` });
   }
 
   function frame(ts) {
     if (!running) return;
     requestAnimationFrame(frame);
-    if (ts - lastFrame < (opts.dark ? 45 : 70)) return; // Beamer ~22 fps, Handy ~14 fps (Akku)
+    if (ts - lastFrame < (dark ? 45 : 70)) return; // Beamer ~22 fps, Handy ~14 fps (Akku)
     lastFrame = ts;
     const now = clock.now();
     const seen = new Set();
@@ -151,6 +155,7 @@ export function createMap(el, opts = {}) {
     setDark(d) {
       if (d === dark) return; dark = d;
       style();
+      for (const mk of markers.values()) mk.sig = '';
     },
     toggleRail(on) { if (on) rail.addTo(map); else rail.remove(); },
     markerCount: () => markers.size,
