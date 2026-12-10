@@ -457,3 +457,21 @@ body[data-route="beamer"] .pc { width: 44px; height: 44px; } body[data-route="be
 .wl-item:first-child { padding-top: 0; border-top: 0; }
 .wl-item b { display: block; font-size: 13.5px; }
 .wl-m { height: 7px; margin: 5px 0 3px; }
+
+/* Grüne Kopf-Kacheln beim Scrollen oben fixieren */
+.route-h, .prof-h {
+  position: sticky;
+  top: 0;
+  z-index: 200;
+  box-shadow: 0 10px 26px -14px rgba(6, 44, 23, .55);
+}
+
+/* Heute-Header nur bei genügend Bildschirmhöhe fixieren (damit am Handy Platz für Chat bleibt) */
+@media (min-height: 760px) {
+  .today {
+    position: sticky;
+    top: 0;
+    z-index: 200;
+    box-shadow: 0 10px 26px -14px rgba(6, 44, 23, .55);
+  }
+}
