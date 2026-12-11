@@ -54,11 +54,11 @@ async function boot() {
     S.membersLoaded = true; firstMembers();
     recompute(); rerender();
   });
-  S.store.onLast('feed', 14, (v) => { S.feed = Object.entries(v || {}).map(([id, f]) => ({ id, ...f })).sort((a, b) => b.ts - a.ts); if (S.route === 'beamer') renderFeed(); });
+  S.store.onLast('feed', 50, (v) => { S.feed = Object.entries(v || {}).map(([id, f]) => ({ id, ...f })).sort((a, b) => b.id.localeCompare(a.id)); if (S.route === 'beamer') renderFeed(); });
   S.store.on('rsvp', (v) => { S.rsvp = v || {}; rerender(); });
   if (S.store.mode === 'firebase') {
     S.store.on('net', (v) => {
-      if (!v || !v.trains || !clock.isLive || clock.isClockShifted) return;
+      if (!v || !v.trains || !clock.isLive) return;
       if (v.at > S.netAt && v.by !== meId()) { ingestNetwork(Object.values(v.trains), v.at); }
     });
   }
@@ -101,7 +101,7 @@ async function refreshNetwork(force = false) {
   if (S.netLoading) return;
   const age = Date.now() - S.netAt;
   const isBeamer = S.route === 'beamer';
-  const shared = S.store?.mode === 'firebase' && clock.isLive && !clock.isClockShifted;
+  const shared = S.store?.mode === 'firebase' && clock.isLive;
   // Im Firebase-Modus holt nur der Beamer (oder jemand, wenn die Daten veraltet sind) die Fahrpläne
   // und verteilt sie an alle – so bleibt die SBB-API auch bei 100 Handys im Hörsaal entspannt.
   const limit = shared ? (isBeamer ? 150000 : 300000) : 120000;
@@ -112,7 +112,7 @@ async function refreshNetwork(force = false) {
     if (net && Date.now() - net < 240000) return;
   }
   // Offline-Cache für die ersten Sekunden
-  if (!S.trains.size && clock.isLive && !clock.isClockShifted) {
+  if (!S.trains.size && clock.isLive) {
     const c = ls.get('cc_net_cache');
     if (c && Date.now() - c.at < 3 * 3600e3) ingestNetwork(c.trains, 1);
   }
@@ -124,7 +124,7 @@ async function refreshNetwork(force = false) {
     const now = clock.now();
     const list = [...got.values()].filter((t) => sbb.trainEnd(t) > now - 60000 && sbb.trainStart(t) < now + 90 * 60000);
     ingestNetwork(list, Date.now());
-    if (clock.isLive && !clock.isClockShifted) {
+    if (clock.isLive) {
       ls.set('cc_net_cache', { at: Date.now(), trains: list.filter((t) => sbb.touchesStGallen(t) || sbb.isLong(t)).slice(0, 220) });
       if (shared) S.store.set('net', clean({ at: Date.now(), by: meId(), trains: Object.fromEntries(list.filter((t) => sbb.trainStart(t) < now + 25 * 60000).map((t) => [t.k, slimNet(t)])) })).catch((e) => console.warn('net publish', e));
     }
@@ -230,6 +230,7 @@ function render(full) {
   const keep = ae && ae.id && view.contains(ae) ? { id: ae.id, v: ae.value, s: ae.selectionStart, e: ae.selectionEnd } : null;
   if (!full && keep && (S.route === 'join' || S.route === 'einsteigen')) return; // beim Tippen im Assistenten nicht stören
   const scrollers = $$('[data-keep-scroll]', view).map((el) => [el.dataset.keepScroll, el.scrollTop, el.scrollHeight - el.scrollTop - el.clientHeight < 30]);
+  const feedTop = S.route === 'beamer' ? ($('#b-feed')?.scrollTop || 0) : 0;
   const html = ({ join: vJoin, einsteigen: vJoin, heute: vHeute, karte: vKarte, strecke: vStrecke, profil: vProfil, beamer: vBeamer, theorie: vTheorie })[S.route]?.() || '';
   view.innerHTML = html;
   $('#nav').hidden = ['join', 'beamer', 'einsteigen'].includes(S.route) || !me();
@@ -237,7 +238,7 @@ function render(full) {
   for (const [k, top, atBottom] of scrollers) { const el = $(`[data-keep-scroll="${k}"]`, view); if (el) el.scrollTop = atBottom ? el.scrollHeight : top; }
   $$('[data-keep-scroll]', view).forEach((el) => { if (!scrollers.find((s) => s[0] === el.dataset.keepScroll)) el.scrollTop = el.scrollHeight; });
   if (keep) { const el = document.getElementById(keep.id); if (el) { el.value = keep.v; el.focus(); try { el.setSelectionRange(keep.s, keep.e); } catch { /* */ } } }
-  if (S.route === 'beamer') { renderQR(); renderFeed(); }
+  if (S.route === 'beamer') { renderQR(); renderFeed(); const bf = $('#b-feed'); if (bf) bf.scrollTop = feedTop; }
   tickLive();
 }
 function renderSplash(msg) {
@@ -450,8 +451,8 @@ async function finishJoin(withTrain = true) {
   const rec = clean({ ...base, board, lastSeen: Date.now(), online: true });
   await S.store.set(`members/${meId()}`, rec);
   S.members[meId()] = rec;
-  if (!existing) S.store.push('feed', { type: 'join', name: rec.name, intent: rec.intent, uid: meId(), ts: clock.now() });
-  if (board) S.store.push('feed', { type: 'board', name: rec.name, intent: rec.intent, uid: meId(), line: sbb.lineLabel(t), to: t.to, k: t.k, ts: clock.now() });
+  if (!existing) S.store.push('feed', { type: 'join', name: rec.name, intent: rec.intent, uid: meId(), ts: Date.now() });
+  if (board) S.store.push('feed', { type: 'board', name: rec.name, intent: rec.intent, uid: meId(), line: sbb.lineLabel(t), to: t.to, k: t.k, ts: Date.now() });
   S.j = null;
   confetti();
   toast(board ? `🚆 Eingestiegen in ${esc(sbb.lineLabel(t))} → ${esc(t.to)}` : '👋 Willkommen in der Community!', 'ok');
@@ -596,10 +597,10 @@ async function sendChat(ch, input) {
   if (!text || !me()) return;
   input.value = '';
   const m = me();
-  S.store.push(`chat/${ch}`, clean({ uid: meId(), name: m.name, text: text.slice(0, 500), ts: clock.now(), host: m.role === 'host' || undefined }));
+  S.store.push(`chat/${ch}`, clean({ uid: meId(), name: m.name, text: text.slice(0, 500), ts: Date.now(), host: m.role === 'host' || undefined }));
   const st = { ...(m.stats || {}) }; st.msgs = (st.msgs || 0) + 1;
   S.store.update(`members/${meId()}`, { stats: st });
-  if (ch.startsWith('route')) S.store.push('feed', { type: 'msg', name: m.name, uid: meId(), ts: clock.now() });
+  if (ch.startsWith('route')) S.store.push('feed', { type: 'msg', name: m.name, uid: meId(), ts: Date.now() });
 }
 
 // =============================== KARTE ====================================
@@ -789,8 +790,10 @@ function beamerStats() {
 }
 function renderFeed() {
   const el = $('#b-feed'); if (!el) return;
+  const top = el.scrollTop;
   const txt = (f) => ({ join: `👋 <b>${esc(f.name)}</b> ist beigetreten`, board: `🚆 <b>${esc(f.name)}</b> sitzt in ${esc(f.line)} → ${esc(f.to)}`, rsvp: `☕ <b>${esc(f.name)}</b> kommt zum Stammtisch`, msg: `💬 <b>${esc(f.name)}</b> schreibt im Streckenchat`, ritual: `📅 <b>${esc(f.name)}</b> macht beim Lernzug mit` }[f.type] || '');
-  el.innerHTML = S.feed.slice(0, 7).map((f) => `<div class="fi ${Date.now() - f.ts < 8000 ? 'new' : ''}"><span>${txt(f)}</span><small>${hm(f.ts)}</small></div>`).join('') || '<p class="muted small">Noch niemand – scanne den QR-Code und sei die erste Person!</p>';
+  el.innerHTML = S.feed.map((f) => { const age = Date.now() - f.ts; return `<div class="fi ${age >= -5000 && age < 8000 ? 'new' : ''}"><span>${txt(f)}</span><small>${hm(f.ts)}</small></div>`; }).join('') || '<p class="muted small">Noch niemand – scanne den QR-Code und sei die erste Person!</p>';
+  el.scrollTop = top;
 }
 function announce(m) {
   let pop = $('#b-pop');
