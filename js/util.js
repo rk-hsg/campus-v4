@@ -8,7 +8,7 @@
 // (oder die App direkt mit ?live in der URL öffnen).
 const FIXED_START = new URLSearchParams(location.search).has('live')
   ? null
-  : Date.parse('2026-12-11T07:00:00+01:00');
+  : Date.parse('2026-12-11T06:58:00+01:00');
 const BOOT_REAL = Date.now();
 
 /** Virtuelle Uhr – erlaubt den «Szenario-Modus» (z. B. Di 07:07 im Zeitraffer)
