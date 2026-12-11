@@ -475,3 +475,18 @@ body[data-route="beamer"] .pc { width: 44px; height: 44px; } body[data-route="be
     box-shadow: 0 10px 26px -14px rgba(6, 44, 23, .55);
   }
 }
+
+/* Beamer-Feed scrollbar & ohne Ausblend-Maske unten */
+.b-feed {
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+  mask-image: none;
+  -webkit-mask-image: none;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, .25) transparent;
+}
+.b-feed::-webkit-scrollbar { width: 5px; }
+.b-feed::-webkit-scrollbar-track { background: transparent; }
+.b-feed::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, .25); border-radius: 99px; }
+.fi { flex: none; }
