@@ -3,13 +3,25 @@
 // Kleine Helfer: virtuelle Uhr, Formatierung, Zufall, Geometrie, Events.
 // ---------------------------------------------------------------------------
 
-/** Virtuelle Uhr – erlaubt den «Szenario-Modus» (z. B. Di 07:07 im Zeitraffer). */
+// Video-Aufnahme-Modus: startet am Freitag, 11.12.2026 um 07:00 Uhr (1× Echtzeit).
+// Für den normalen Live-Betrieb danach einfach auf null setzen
+// (oder die App direkt mit ?live in der URL öffnen).
+const FIXED_START = new URLSearchParams(location.search).has('live')
+  ? null
+  : Date.parse('2026-12-11T07:00:00+01:00');
+const BOOT_REAL = Date.now();
+
+/** Virtuelle Uhr – erlaubt den «Szenario-Modus» (z. B. Di 07:07 im Zeitraffer)
+ *  sowie eine fixierte Startzeit (FIXED_START) für Video-Aufnahmen. */
 export const clock = {
   scenario: null, // { label, virtStart, realStart, speed }
   now() {
-    if (!this.scenario) return Date.now();
-    const s = this.scenario;
-    return s.virtStart + (Date.now() - s.realStart) * s.speed;
+    if (this.scenario) {
+      const s = this.scenario;
+      return s.virtStart + (Date.now() - s.realStart) * s.speed;
+    }
+    if (FIXED_START != null) return FIXED_START + (Date.now() - BOOT_REAL);
+    return Date.now();
   },
   start(label, virtStart, speed = 20) {
     this.scenario = { label, virtStart, realStart: Date.now(), speed };
@@ -20,6 +32,7 @@ export const clock = {
     bus.emit('clock');
   },
   get isLive() { return !this.scenario; },
+  get isClockShifted() { return !this.scenario && FIXED_START != null; },
 };
 
 /** Mini-Eventbus */
@@ -139,4 +152,4 @@ export const INTENTS = {
   ride: { label: 'Nur mitfahren', verb: 'nur mitfahren', desc: 'Ich bin da, aber für mich – nicht sichtbar', icon: '🎧', color: '#8c8c8c' },
 };
 
-export const PROGRAMS = ['BWL', 'VWL', 'IA (Internationale Beziehungen)', 'Rechtswissenschaft', 'Law & Economics', 'Assessment', 'Computer Science', 'MBF', 'MACFin', 'MBI', 'MGM', 'MiM (CEMS)', 'MiMM', 'SIM', 'Doktorat', 'Weiterbildung'];
+export const PROGRAMS = ['Assessment', 'BWL', 'VWL', 'IA (Internationale Beziehungen)', 'Rechtswissenschaft', 'Law & Economics', 'Computer Science', 'MBF', 'MACFin', 'MBI', 'MGM', 'MiM (CEMS)', 'MiMM', 'SIM', 'Doktorat', 'Weiterbildung'];
