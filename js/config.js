@@ -18,10 +18,10 @@ export const firebaseConfig = {
   appId: "1:415301599548:web:7c7bfcfed04d6c296c1e39"
 };
 
-// Einstellungen für die Community (dürfen angepasst werden)
+// Einstellungen für die Community (abgeglichen mit schriftlicher Ausarbeitung V24)
 export const SETTINGS = {
   pilotRoute: { id: 'zh-sg', name: 'Zürich – St. Gallen', from: 'Zürich HB', to: 'St. Gallen' },
-  criticalMassGoal: 40,        // Ziel aktive Pendelnde auf der Pilotstrecke (Kritische Masse)
-  stammtisch: { id: 'stammtisch-dez', title: 'Stammtisch am Gleis', when: 'Do, 17. Dez · 17:15', where: 'Bahnhof St. Gallen, Gleis 3', note: 'Kaffee vor dem 17:38er. Offen für alle auf der Strecke – auch wer sonst «nur mitfährt».' },
+  criticalMassGoal: 80,        // Zielgrösse Pilotstrecke: rund 80 Mitglieder (V24, Folie 14)
+  stammtisch: { id: 'stammtisch-feb', title: 'Stammtisch am Gleis', when: 'Do, 25. Feb · 17:15', where: 'Bahnhof St. Gallen, Gleis 3', note: 'Kaffee vor dem 17:38er. Offen für alle auf der Strecke – auch wer sonst «nur mitfährt».' },
   ritual: { id: 'lernzug-di-0707', title: 'Lernzug · Dienstag 07:07 · Wagen 7', host: 'Mara K.', note: 'Ruhig lernen, 10 Min. Pause in Wil. Einsteigen in Zürich HB oder Winterthur.' },
 };

@@ -1,141 +1,188 @@
 // ---------------------------------------------------------------------------
 // Campus Commuters · theory.js
 // «Warum so?» – jede Funktion ist mit einem Konzept aus dem Kurs
-// Community Management (HS26, Prof. Dr. V. Lenz-Kesekamp) verknüpft.
+// Community Management (HS26, Prof. Dr. V. Lenz-Kesekamp) verknüpft und
+// deckungsgleich zur 6-teiligen Struktur der schriftlichen Gruppenarbeit (V24).
 // ---------------------------------------------------------------------------
 export const THEORY = {
+  // ---------------- Kapitel 1: Einführung / Motivation ---------------------
   purpose: {
-    title: 'Purpose & kollektive Identität', src: 'VL01 · Strategisches Design', chapter: 1,
-    theory: 'Eine Community braucht einen klaren Zweck, mit dem sich Mitglieder identifizieren, und ein verbindendes Element, das sie von anderen unterscheidet.',
-    here: '«Aus Pendelzeit wird gemeinsame Zeit.» Verbindendes Element: gleiche Strecke, gleiches Zeitfenster, gleiche Lücke im Campusleben. Der Mehrwert kostet keine Extra-Zeit.',
+    title: 'Purpose & kollektive Identität', src: 'VL01 · Strategisches Design; Feverbee (2010)', chapter: 1,
+    theory: 'Starke Communitys definieren ein klares Ziel (Purpose) und ein verbindendes Element, das ein bestehendes Interesse aufgreift, statt künstlich ein neues zu erzeugen.',
+    here: '«Aus Pendelzeit wird gemeinsame Zeit.» Verbindendes Element: gleiche Strecke, gleiches Zeitfenster und die gemeinsame Lücke im Campusleben (85 % verpassten laut Umfrage bereits Campus-Aktivitäten).',
   },
-  bki: {
-    title: 'Bedürfnis-Kommunikation-Information-Matrix', src: 'VL01/VL02 · BKI-Matrix', chapter: 3,
-    theory: 'Aus den Bedürfnissen der Zielgruppe werden Kommunikations- und Informationsanforderungen abgeleitet und dann in Funktionen übersetzt.',
-    here: 'Verbindung → «Heute in meinem Zug» · Entwicklung → Lernzug & Streckenchat · Aktualität → Live-Fahrplan, Verspätung, Wagen-Angabe · Entspannung → «Nur mitfahren». Jede Funktion dieser App ist auf eine Zeile der Matrix zurückführbar.',
+  types: {
+    title: 'Community-Typen & sozio-technisches System', src: 'VL01 · Arten & Bestandteile von Communitys', chapter: 1,
+    theory: 'Online-Communitys (z. B. Wissens-, Service-, Produkt-, Brand-, Passion- oder Innovation-Communitys) sind sozio-technische Systeme aus Teilnehmenden und einem digitalen Treffpunkt.',
+    here: 'Campus Commuters ist eine bedürfnis- und alltagsgeleitete Hochschul-Community. Das digitale Medium liefert Struktur und Brückenelemente (Check-in, Chat, Streckengruppe), die Begegnung findet offline im Zug statt.',
   },
-  relation: {
-    title: 'Beziehungsart: von Exchange zu Communal', src: 'VL01 · Zielgruppenanalyse; Clark & Mills (1979)', chapter: 2,
-    theory: 'Exchange-Beziehungen beruhen auf wechselseitigem Nutzen, Communal-Beziehungen auf Fürsorge und Zugehörigkeit.',
-    here: 'Der Einstieg ist oft austauschbasiert (freier Platz, Lernpartner:in, Tipps), mit der Zeit entsteht eine Communal-Beziehung mit echtem Zusammenhalt. Deshalb gibt es keine Punkte-Ökonomie und keine Rankings gegeneinander.',
-  },
+
+  // ---------------- Kapitel 2: Zielgruppe ----------------------------------
   personas: {
-    title: 'Drei Personas nach Aktivität', src: 'VL01 · Personas', chapter: 2,
-    theory: 'Personas machen Zielgruppen greifbar; sie sollten das Aktivitätsspektrum (sehr aktiv, gelegentlich aktiv, Lurker) abdecken.',
-    here: 'Sehr aktiv (Host) · gelegentlich aktiv (fährt im Lernzug mit) · Lurker (liest mit, «nur mitfahren»). Die App unterstützt alle drei: Host-Werkzeuge, 3-Tap-Einstieg, anonymes Mitfahren.',
+    title: 'Zielgruppe, Bedürfnisse B1–B5 & drei Personas', src: 'VL01 · Zielgruppen & Personas; Janzik (2012)', chapter: 2,
+    theory: 'Personas machen abstrakte Zielgruppen greifbar und bilden das gesamte Aktivitätsspektrum (sehr aktiv, ab und zu aktiv, Lurker) auf Basis empirischer Erkenntnisse ab.',
+    here: 'Abgeleitet aus Umfrage (n = 52) und 5 Interviews entstehen 5 Bedürfnisse (B1 Kontakt mit Signal, B2 Anschluss, B3 Fahrzeit nutzen, B4 Ruhe/Kontrolle, B5 Vertrauen) und 3 Personas: Mara (Host), Lea (ab und zu aktiv), Noah (Lurker).',
   },
   participation: {
-    title: 'Partizipation 90-9-1 (Nielsen) vs. 70-20-10 (Schneider)', src: 'VL01 · Partizipationsregeln', chapter: 2,
-    theory: 'In Online-Communitys beteiligt sich nur eine Minderheit aktiv. Nielsen: 90 % Lurker, 9 % gelegentlich, 1 % Kern. Schneider: in engagierten Communitys eher 70-20-10.',
-    here: 'Weil die Begegnung offline im Zug passiert, erwarten wir eine Verteilung näher an 70-20-10: Schon «einsteigen» ist eine Handlung, die anderen nützt (Sichtbarkeit), ohne schreiben zu müssen.',
+    title: 'Partizipation: 90-9-1 (Nielsen) vs. 70-20-10 (Schneider)', src: 'VL01 · Kritische Masse & Beteiligung', chapter: 2,
+    theory: 'In grossen Online-Communitys gilt oft die 90-9-1-Regel nach Nielsen; in kleineren, fokussierten Communitys (< 5\'000 Mitglieder) ist die Beteiligung deutlich höher (70-20-10 nach Schneider).',
+    here: 'Wir rechnen mit 70 % Beobachtenden, 20 % Mitpendelnden und 10 % sehr Aktiven, weil bereits ein 1-Tap-Check-in als hilfreicher Beitrag zählt und Mitlesen ohne Druck erlaubt ist.',
   },
   criticalmass: {
-    title: 'Kritische Masse', src: 'VL01 · Social Design', chapter: 2,
-    theory: 'Eine Community entfaltet ihren Nutzen erst, wenn genug Mitglieder aktiv sind; darunter wirkt sie leer und verliert Mitglieder.',
-    here: 'Kritische Masse wird hier lokal gemessen: pro Zugverbindung, nicht pro App. Darum starten wir auf EINER Strecke (Zürich – St. Gallen) und zeigen den Fortschritt transparent an.',
+    title: 'Kritische Masse & lokale Dichte', src: 'VL01 · Rogers (2003); Clement et al. (2019)', chapter: 2,
+    theory: 'Kritische Masse ist der Tipping-Point, ab dem sich die Nutzung selbst trägt. In Netzwerkmärkten zählt für den individuellen Nutzen die Dichte in der eigenen Nachbarschaft.',
+    here: 'Für 4 Morgenzüge (8–10 Uhr) × mind. 3 Mitglieder (12/Tag) bei Ø 2,6 Pendeltagen (~23–24 regelmässig Aktive) und 30 % Aktivitätsquote ergibt sich eine Zielgrösse von rund 80 Mitgliedern auf der Pilotstrecke Zürich–St. Gallen.',
   },
   network: {
-    title: 'Direkte & indirekte Netzwerkeffekte', src: 'VL01 · Netzwerkeffekte', chapter: 2,
-    theory: 'Direkt: jedes neue Mitglied erhöht den Nutzen für alle anderen. Indirekt: mehr Mitglieder ziehen ergänzende Angebote an (z. B. Rituale, Events).',
-    here: 'Direkt: jede Person mehr im IC 1 erhöht die Chance auf Gesprächs- oder Lernpartner. Indirekt: ab genug Mitgliedern entstehen Lernzüge, Stammtische und Streckenhosts.',
+    title: 'Direkte & indirekte Netzwerkeffekte', src: 'VL01 · Netzwerkeffekte; Stähler (2002)', chapter: 2,
+    theory: 'Direkte Netzwerkeffekte erhöhen den Nutzen pro zusätzlichem Mitglied; indirekte Effekte machen ergänzende Angebote (Komplementärgüter) attraktiver.',
+    here: 'Direkt: mehr Mitglieder im selben Morgenzug erhöhen die Trefferwahrscheinlichkeit. Indirekt: ab genügender Dichte lohnen sich feste Lernzüge, Stammtische und Kooperationen mit HSG/Partnern.',
   },
   socialgraph: {
-    title: 'Profilebenen & Social Graph', src: 'VL01 · Profile, Social Graph', chapter: 2,
-    theory: 'Freundschaftsgraph (gegenseitig) vs. Audience-Graph (einseitig folgen). Profilebenen steuern, was wer sieht.',
-    here: 'Wir nutzen einen Gruppen-/Kontextgraph: Man ist über Strecke und Zug verbunden, nicht über Freundschaftsanfragen. Drei Profilebenen: öffentlich (Vorname, Studiengang), im Zug (Wagen, Absicht), privat (Zeiten, Heimatbahnhof).',
+    title: 'Drei Profilebenen & Social Graph', src: 'VL01 · Profile & Social Graph', chapter: 2,
+    theory: 'Profile gliedern sich in persönliches, öffentliches und System-Profil. Der Social Graph regelt über Freundschafts- (wechselseitig) und Audiencegraph (einseitig), wer wen sieht und ansprechen darf.',
+    here: 'Persönlich (HSG-Mail, Strecke), öffentlich (Vorname, Studiengang, Absicht, Wagen – erst nach eigenem Check-in sichtbar), System (Matching & anonymisierte KPIs). Drei Beziehungen: Zug-Verbindung auf Zeit, Freundschaftsgraph (Direktnachricht erst nach bestätigtem «Mitgefahren»), Audiencegraph (Streckengruppe).',
+  },
+  relation: {
+    title: 'Beziehungen: von Exchange zu Communal', src: 'VL01 & VL04_1 · Clark & Mills (1979); Social Exchange', chapter: 2,
+    theory: 'Exchange-Beziehungen beruhen auf Reziprozität (Geben und Nehmen), Communal-Beziehungen auf gegenseitiger Fürsorge und moralischer Verantwortung gegenüber der Gemeinschaft.',
+    here: 'Der Einstieg erfolgt über eine Win-Win-Konstellation («Platz frei» gegen «Komme dazu», gemeinsames Lernen). Über wöchentliche Stammgruppen und die Host-Rolle wächst daraus echtes Gemeinschaftsgefühl.',
   },
   roles: {
-    title: 'Rollen & Membership Life Cycle', src: 'VL02 · Rollen, Membership Life Cycle', chapter: 2,
-    theory: 'Mitglieder durchlaufen Phasen vom Besucher über Neuling und Stammgast bis zur Führungsrolle. Formale und informelle Rollen geben Orientierung.',
-    here: 'Beobachter → Mitpendler → Stammgast → Streckenhost. Der Fortschritt ist im Profil sichtbar; Hosts sind formale Rollen, «Wagen-7-Stammgast» eine informelle.',
-  },
-  governance: {
-    title: 'Governance: Netiquette, Datenschutz, Urheberrecht', src: 'VL02 · Governance-Bausteine', chapter: 2,
-    theory: 'Regeln, Nutzungsbedingungen und Datenschutz schaffen Vertrauen und Sicherheit.',
-    here: 'Netiquette vor dem ersten Beitritt · kein GPS-Tracking · auf der Karte nur aggregierte Zahlen (Namen erst sichtbar, wenn man im selben Zug sitzt) · Melden an Hosts UND zentrale Stelle · Blockieren · Daten jederzeit löschen (revDSG).',
-  },
-  empowerment: {
-    title: 'Empowerment-Moderation', src: 'VL02 · Ziegele & Heinbach (2021)', chapter: 3,
-    theory: 'Bestärkende Moderation: Strukturgeber, Vorbild und offenes Ohr statt reinem Löschen.',
-    here: 'Streckenhosts legen Lernzüge an, begrüssen Neue innert 24 h im Chat und sammeln Feedback. Eingriffe werden transparent erklärt.',
-  },
-  comm: {
-    title: 'Kommunikationsdesign: synchron & asynchron', src: 'VL02 · Kommunikationsdesign', chapter: 3,
-    theory: 'Synchrone (gleichzeitige) und asynchrone Kommunikation erfüllen unterschiedliche Bedürfnisse.',
-    here: 'Asynchron: Streckenchat & Ritual-Planung vorab. Synchron: Zug-Chat während der Fahrt (schliesst 30 Min. nach Ankunft) und – das Ziel – das Gespräch im Zug selbst. Die App ist Brücke, nicht Ersatz.',
-  },
-  watzlawick: {
-    title: 'Watzlawick & Lasswell: Inhalt vs. Beziehung', src: 'VL02 · Kommunikationsmodelle; Gastvortrag Jansen', chapter: 3,
-    theory: 'Jede Kommunikation hat einen Inhalts- und einen Beziehungsaspekt (Watzlawick). Lasswell: Wer sagt was über welchen Kanal zu wem mit welcher Wirkung?',
-    here: 'Die App trägt den Inhalt (Zug, Wagen, Absicht), die Beziehung entsteht offline im Zug. Darum: keine KI-Teilnehmer im Chat – Menschen sprechen mit Menschen.',
-  },
-  info: {
-    title: 'Informationsdesign', src: 'VL02 · Informationsdesign', chapter: 4,
-    theory: 'Welche Informationen braucht wer, wann, in welcher Form – und wie fliessen sie?',
-    here: 'Statisch (Profil, Studiengang) · dynamisch (Verspätung, Gleis, Position, aggregierte Anzahl auf der Karte, Personenliste erst im selben Zug) · sozial (Rituale, Stammtische).',
-  },
-  visual: {
-    title: 'Visuelles Design & Look-and-Feel', src: 'VL01 · Strukturvorgaben', chapter: 5,
-    theory: 'Bildwelt, Farben und Tonalität transportieren die Identität der Community.',
-    here: 'HSG-nahes Grün (Zugehörigkeit), warmes Sand (Gemeinschaft), Logo: zwei Wege werden zu einem. Tonalität: du-Form, ruhig, keine Alarm-Rottöne ausser bei Verspätungen.',
-  },
-  coldstart: {
-    title: 'Cold Start', src: 'VL03 · Community Management', chapter: 6,
-    theory: 'Leere Communitys schrecken ab. Der Start braucht einen engen Fokus und aktive Gründer.',
-    here: 'Eine Strecke, feste Stosszeit-Züge, ein Ritual (Di 07:07, Wagen 7), Gründer als erste Hosts. Demo-Pendler zeigen in der Präsentation, wie es bei kritischer Masse aussieht – klar gekennzeichnet.',
-  },
-  viral: {
-    title: 'Virale Effekte', src: 'VL03 · Online-Marketing, Earned/Shared Media', chapter: 6,
-    theory: 'Mitglieder bringen Mitglieder: Shared & Earned Media wirken glaubwürdiger als Paid Media.',
-    here: '«Bring-a-Friend»-Link teilen, QR-Code im Zug & in der Startwoche, Badge «Brückenbauer» wenn jemand über dich beitritt. Sichtbarkeit im physischen Raum ist unser stärkster Kanal.',
-  },
-  hooked: {
-    title: 'Hooked-Modell (Eyal) & Fogg-Trigger', src: 'VL03 · Addictive Design', chapter: 6,
-    theory: 'Trigger → Action → Variable Reward → Investment. Fogg: Verhalten = Motivation × Fähigkeit × Trigger.',
-    here: 'Externer Trigger: Erinnerung vor Abfahrt · Action: 3 Taps «Einsteigen» · Variable Belohnung: Wer sitzt heute in meinem Zug? · Investment: Profil, Ritual, Bestätigung. Interner Trigger mit der Zeit: Einsteigen = App öffnen.',
-  },
-  nudging: {
-    title: 'Digital Nudging statt Addictive Design', src: 'VL03 · Behavioral Economics, Captology', chapter: 6,
-    theory: 'Nudges lenken sanft und transparent im Sinne der Nutzenden; Persuasive Technology kann in manipulatives Addictive Design kippen.',
-    here: 'Keine Endlos-Feeds, keine roten Badges, keine Streak-Verlust-Drohungen. Gamification ist abschaltbar. Die App will dich in den Zug bringen – nicht auf den Bildschirm.',
-  },
-  ai: {
-    title: 'KI als Brücke & Transparenz (Art. 50 EU-KI-VO)', src: 'Gastvortrag K. Jansen · Brücke oder Ersatz?', chapter: 3,
-    theory: 'Sprachmodelle können in Communitys Brücke (Menschen verbinden) oder Ersatz (selbst antworten) sein. Art. 50 KI-Verordnung verlangt klare Kennzeichnung.',
-    here: 'Im Chat schreiben nur Menschen – keine KI-Teilnehmer. Optional schlägt im Ausbau ein klar gekennzeichneter Brücken-Bot passende Mitpendelnde vor und markiert mögliche Regelverstösse für die Hosts. Simulierte Demo-Pendler sind sichtbar als «Demo» markiert.',
+    title: 'Rollen & Membership Life Cycle', src: 'VL02 · Informelle/formale Rollen; Kim (2000)', chapter: 2,
+    theory: 'Mitglieder entwickeln sich über den Lebenszyklus hinweg und übernehmen informelle (durch Verhalten) oder formale (durch Auftrag) Rollen.',
+    here: 'Vier Rollenstufen: Beobachter:in → Mitpendelnde → Stammgast → Streckenhost (operativ), ergänzt durch das Kernteam (strategisch). Neue Hosts werden erkannt, unterstützt und verlässlich eingebunden.',
   },
   socialproof: {
-    title: 'Social Proof (Asch / Janzik)', src: 'VL04_1 · Sozialpsychologie', chapter: 2,
-    theory: 'Menschen orientieren sich bei Unsicherheit am Verhalten anderer; sichtbare Aktivität baut Hemmschwellen ab.',
-    here: '«4 Mitglieder an Bord», anonyme Zähler-Kreise auf der Karte und Wartelisten-Balken zeigen neuen oder schüchternen Mitgliedern, dass sie nicht allein sind.',
+    title: 'Social Proof & User Journey', src: 'VL04_1 · Asch (1951); Janzik (2012)', chapter: 2,
+    theory: 'Menschen orientieren sich bei Unsicherheit am Verhalten anderer; sichtbare Aktivität baut Hemmschwellen ab – besonders am kritischen Übergang vom stillen Mitlesen zum ersten Kontakt.',
+    here: 'Anzeigen wie «4 Mitglieder an Bord», anonyme Zähler-Kreise auf der Karte und Wartelisten-Balken zeigen Lurkern wie Noah, dass andere HSG-Studierende die App bereits nutzen.',
   },
-  paradox: {
-    title: 'Auswahlparadox & Default-Nudge', src: 'VL04_1 · Behavioral Economics', chapter: 4,
-    theory: 'Zu viele Optionen führen zu Verweigerung; einfache Standardwahlen (Defaults) senken den kognitiven Aufwand.',
-    here: 'Bewusst nur 3 Absichten statt komplexer Filter, Vorselektion der HSG-Strecken und «Nur mitfahren» als geschützter Rückzugsmodus – Selbstbestimmung statt Zwangs-Matching.',
+
+  // ---------------- Kapitel 3: Kommunikationsdesign ------------------------
+  bki: {
+    title: 'Kommunikationsmatrix (BKI-Matrix)', src: 'VL02 · Bedürfnis-Kommunikation-Information-Matrix', chapter: 3,
+    theory: 'Aus den erhobenen Bedürfnissen der Zielgruppe werden systematisch passende Kommunikationskanäle, Botschaften und technische Funktionen abgeleitet.',
+    here: 'Alle fünf Bedürfnisse (B1 Kontakt mit Signal → Zug-Chat, B2 Anschluss → Streckengruppe/Kalender, B3 Fahrzeit nutzen → Lernzug, B4 Ruhe/Kontrolle → «Nur mitfahren», B5 Vertrauen → HSG-Login/Meldeknopf) sind 1:1 auf Kanäle abgebildet.',
   },
-  ikea: {
-    title: 'IKEA-Effekt & Reziprozität', src: 'VL04_1 · Behavioral Economics & Sozialpsychologie', chapter: 6,
-    theory: 'Selbst Mitgestaltetes wird höher geschätzt (Norton, 2009); Gegenseitigkeit stärkt Beziehungen (Cialdini; Social Exchange Theory).',
-    here: 'Mitglieder legen eigene Lernzüge an und stimmen über neue Strecken ab (IKEA-Effekt). «Platz frei»-Signale und Tipps zahlen auf Gegenseitigkeit ein.',
+  models: {
+    title: 'Signale & Kommunikationsmodelle', src: 'VL02 · Schulz von Thun, Watzlawick, Shannon/Weaver, Freud, Bühler', chapter: 3,
+    theory: 'Nach Schulz von Thun hat jede Nachricht vier Seiten (Sache, Selbstkundgabe, Beziehung, Appell); laut Watzlawick kann man nicht nicht kommunizieren. Störungen entstehen durch Unklarheit.',
+    here: 'Vier feste Signale («Platz frei», «Komme dazu», «Mitgefahren», «Nur mitfahren») ersetzen den schwierigen ersten Satz, reduzieren Missverständnisse und machen selbst das Bedürfnis nach Ruhe zu einer klaren, freundlichen Botschaft.',
+  },
+  comm: {
+    title: 'Kommunikationsräume: synchron, asynchron & Mischform', src: 'VL02 · Kommunikationsdesign', chapter: 3,
+    theory: 'Synchrone (Echtzeit), asynchrone (zeitversetzt) und Mischformen (Messenger) erfüllen unterschiedliche Kommunikationssituationen mit klarem Zweck.',
+    here: 'Im Pilot drei Räume: Zug-Chat (synchron, 60 Min. vor Abfahrt bis 30 Min. nach Ankunft), Streckengruppe (asynchron, dauerhaft) und Direktnachricht (Mischform, erst nach gemeinsamer Fahrt); im Ausbau zusätzlich die Lernzug-Gruppe (Mischform, ein Semester).',
+  },
+  watzlawick: {
+    title: 'Lasswell-Check & Online-Offline-Brücke', src: 'VL02 · Lasswell (1948); BVCM (2010)', chapter: 3,
+    theory: 'Lasswell prüft jede Botschaft nach «Who says what in which channel to whom with what effect». Community Management wirkt als Bindeglied zwischen digitalem und realem Raum.',
+    here: 'Nur zwei von sieben typischen Botschaften stammen von der App (Vorabend-Push und «Mitgefahren?»-Frage). Alles andere sprechen Menschen – mit dem Ziel einer echten Begegnung im Zug.',
+  },
+  governance: {
+    title: 'Governance: fünf Bausteine für Vertrauen', src: 'VL02 · Governance; Kraut & Resnick (2012)', chapter: 3,
+    theory: 'Community Governance verbindet Netiquette, Datenschutz, Urheberrecht und Nutzungsbedingungen mit transparenten Befugnissen, Meldewegen und Einspruchsverfahren.',
+    here: 'Fundament ist der geschlossene HSG-Login. Kein GPS-Tracking, Namen erst im selben Zug sichtbar, eigene/frei lizenzierte Unterlagen, Meldeknopf direkt an Hosts UND Kernteam (auch bei Vorfällen im Zug) sowie Datenlöschung jederzeit.',
   },
   cues: {
-    title: 'Cues-Filtered-Out-Theorie (Pötzsch, 2009)', src: 'VL04_1 · Sozialpsychologie', chapter: 3,
-    theory: 'Online-Anonymität filtert soziale Hinweisreize heraus und begünstigt enthemmtes oder antisoziales Verhalten.',
-    here: 'Gegenmassnahmen: HSG-Login (@student.unisg.ch), sichtbare Netiquette vor dem Einstieg, kein anonymes Posten und schneller Wechsel ins echte Gespräch im Zug.',
+    title: 'Cues-Filtered-Out-Theorie', src: 'VL04_1 · Pötzsch (2009)', chapter: 3,
+    theory: 'Computervermittelte Kommunikation filtert soziale Hinweisreize heraus; wahrgenommene Anonymität begünstigt enthemmtes und regelwidriges Verhalten.',
+    here: 'Gegenmassnahmen: geprüfte HSG-Adresse (@student.unisg.ch), echter Vorname, Bestätigung der Netiquette vor dem Einstieg und rascher Wechsel in die persönliche Begegnung im Zug.',
+  },
+
+  // ---------------- Kapitel 4: Informationsdesign --------------------------
+  info: {
+    title: 'Informationsmatrix & Informationsflüsse', src: 'VL02 · Informationsdesign; VL03 · Business Rules', chapter: 4,
+    theory: 'Informationsdesign klärt, welche Informationen über, von und für Teilnehmende nötig sind, wie Matching-Regeln greifen und wann Daten fliessen.',
+    here: 'SBB-Echtzeitdaten (opendata.ch), Check-ins und Absichten werden über klare Matching-Regeln und datenbasierte Business Rules (max. 1 Push am Vorabend bei passenden Mitfahrenden) gesteuert; Kennzahlen werden direkt intern ausgewertet.',
+  },
+  ai: {
+    title: 'KI-Unterstützung: Werkzeug & Brücke (Art. 50 KI-VO)', src: 'Modul 3 · Gastvortrag K. Jansen (2026); VL02 F20', chapter: 4,
+    theory: 'Sprachmodelle können Werkzeug, Stellvertreter, Brücke oder Teilnehmer sein. Wo Beziehungen tragen, darf KI nicht ersetzen; Art. 50 EU-KI-VO verpflichtet seit 2. August 2026 zur Kennzeichnung.',
+    here: 'Im Pilot arbeiten nur Menschen. Erst ab Ausbau (Stufe 2) markiert ein KI-Werkzeug mögliche Regelverstösse für Hosts (Entscheidung bleibt menschlich) und ein klar gekennzeichneter Brücken-Bot verbindet passende Mitglieder, ohne Fachfragen selbst zu lösen. Demo-Personen sind als «Demo» markiert.',
+  },
+
+  // ---------------- Kapitel 5: Visuelles Design ----------------------------
+  visual: {
+    title: 'Visuelle Identität, gemeinsame Sprache & Look-and-Feel', src: 'VL02 · Präsentationsschicht; McMillan & Chavis (1986)', chapter: 5,
+    theory: 'Optik, Farbgebung und eine eigene Community-Sprache spiegeln die kollektive Identität wider und stärken Gruppenzusammenhalt sowie Wiedererkennung.',
+    here: 'Waldgrün (HSG-Nähe), Creme/Sand (Ruhe & Wärme), Graublau (Ziel), das Logo zweier zusammenlaufender Strecken und die vier Begriffe («Platz frei», «Komme dazu», «Mitgefahren», «Nur mitfahren») prägen App, Plakate, Instagram und Sticker.',
+  },
+  storytelling: {
+    title: 'Visuelles Storytelling & vier Erzählfelder', src: 'VL02 · Storytelling; Ullmann & Clawien (2020)', chapter: 5,
+    theory: 'Bei sinkender Aufmerksamkeitsspanne wecken Geschichten Emotionen (u. a. Oxytocin/Vertrauen) und bleiben besser im Gedächtnis als reine Fakten. Vier Felder: emotional, informativ, visuell, gesellschaftlich.',
+    here: 'Statt Stockfotos zeigen illustrierte Zugszenen («Du bist nicht allein im Zug. Du weisst es nur noch nicht.») den Pendelalltag; Instagram-Posts und der 1:48-Min.-Erklärfilm setzen alle vier Storytelling-Felder konsistent um.',
+  },
+  paradox: {
+    title: 'Usability, Navigation & Auswahlparadox', src: 'VL02 · Präsentationsschicht; VL04_1 · Behavioral Economics', chapter: 5,
+    theory: 'Flache Navigation fördert die Akzeptanz; zu viele Optionen überfordern Nutzende und führen laut Auswahlparadox zu Abbrüchen.',
+    here: 'Vier flache Haupttabs für einhändige Nutzung am Perron, Check-in in höchstens 3 Taps und bewusst genau 3 gleichwertige Absichten statt komplexer Filter.',
+  },
+
+  // ---------------- Kapitel 6: Community Management ------------------------
+  empowerment: {
+    title: 'Empowerment-Moderation & 4-Stufen-Eingriff', src: 'VL02 · Ziegele & Heinbach (2021); KASI-Prinzip', chapter: 6,
+    theory: 'Bestärkende Moderation fokussiert auf Informieren (kognitiv), Wertschätzen (affektiv) und Verbinden (sozial-integrativ). Bei Verstössen greift ein klarer, transparenter Entscheidungsweg.',
+    here: 'Hosts begrüssen Neue innert 24 h (44 → 56 % Wiederkehr nach Joyce & Kraut, 2006) und verbinden Mitpendelnde. Bei Verstössen greifen 4 Stufen (Erinnern, Ausblenden, 24 h stumm, Ausschluss durch Kernteam) mit Begründung und Einspruchsrecht.',
+  },
+  coldstart: {
+    title: 'Cold Start & schrittweise Expansion', src: 'VL01 & VL03 · Cold Start; Clement et al. (2019)', chapter: 6,
+    theory: 'Ohne Mitglieder fehlt der Nutzen, ohne Nutzen bleiben neue Mitglieder aus. Fokus auf eine Nische, Startbasis, kostenloser Einstieg und aktives Vorleben überwinden das Cold-Start-Problem.',
+    here: 'Start im Feb. 2027 auf genau einer Strecke (Zürich HB–St. Gallen) mit 4 Gründer-Hosts, vorbefüllter Gruppe und kostenloser Nutzung. Expansion in 4 Stufen (weitere HSG-Strecken per Warteliste, OST/PHSG, weitere Schweizer Hochschulen) erst nach Erfolg.',
+  },
+  viral: {
+    title: 'Virale Effekte & Kettenreaktion', src: 'VL01 · Virale Effekte; VL03 · Word of Mouth', chapter: 6,
+    theory: 'Ab der kritischen Masse kann positive Mundpropaganda eine Kettenreaktion auslösen, bei der Mitglieder neue Mitglieder gewinnen und eigenen Input generieren.',
+    here: 'Ausgelöst durch sichtbare Begegnungen in den Morgenzügen (83 % zwischen 8 und 10 Uhr), Einladungslinks direkt in die eigene Streckengruppe nach «Mitgefahren?» und User Generated Content in der Gruppe.',
+  },
+  hooked: {
+    title: 'Fogg-Trigger & Hook-Modell', src: 'VL03 · Fogg (2009); Eyal (2014); Captology', chapter: 6,
+    theory: 'Ein Trigger wirkt nur bei gleichzeitiger Motivation, Fähigkeit und passendem Timing (Fogg). Das Hook-Modell (Trigger → Aktion → variable Belohnung → Investition) formt langfristige Gewohnheiten.',
+    here: 'Vorabend-Push (max. 1 pro Fahrt, nur bei Treffern) → 1-Tap-Check-in → Gesellschaft & Tipps («Tribe» & «Hunt») → «Mitgefahren» verbessert das Matching. Mit der Zeit übernimmt der interne Trigger.',
+  },
+  nudging: {
+    title: 'Persuasive Design statt Addictive Design & Flow-Ethik', src: 'VL03 · Nudging/Ethik; VL04_1 · Roberts & David (2023)', chapter: 6,
+    theory: 'Persuasive Technologie überzeugt ohne Zwang und Täuschung (Oinas-Kukkonen & Harjumaa, 2008). Hoher Screen-Flow mit Telepräsenz fördert hingegen FOMO und Sucht.',
+    here: 'Wir nutzen Vereinfachung, Erinnerung, Social Proof, Commitment und Reziprozität – verzichten aber bewusst auf Endlos-Feed, Verknappungsdruck, Ranglisten und Streak-Warnungen. Erfolg sind gemeinsame Fahrten, nicht Bildschirmminuten.',
+  },
+  incentives: {
+    title: 'Motivation, Anreizsysteme & Crowding-out', src: 'VL04_1 · Schaffner et al. (2017); Janzik (2012); 10 Regeln', chapter: 6,
+    theory: 'In Themen-Communitys können Wettbewerbe und extrinsische Belohnungen die intrinsische Motivation verdrängen (Crowding-out), während Rückmeldung, Anerkennung und Verantwortung binden.',
+    here: 'Kern sind Rückmeldung (24 h), Host-Verantwortung und Mitbestimmung; ergänzt durch nicht-materielle Badges, einen sanften Streak (Pausen an Wochenenden/Ferien, abschaltbar – bewusster Umgang mit Endowment & Verlustaversion) und ein Strecken-Ziel.',
+  },
+  ikea: {
+    title: 'IKEA-Effekt & Mitbestimmung', src: 'VL04_1 · Norton (2009); Regel 8 & 10', chapter: 6,
+    theory: 'Wer ein Angebot selbst mitgestaltet, schätzt es höher (IKEA-Effekt). Autonomie und Mitentscheidung stärken langfristige Bindung.',
+    here: 'Mitglieder stimmen per Warteliste über neue Phase-2-Strecken sowie in Kurzumfragen über Treffpunkte, Stammzeiten und Semesterziele (z. B. 100 gemeinsame Fahrten) ab.',
+  },
+  marketing: {
+    title: 'Online-Marketing, Leistungsversprechen & PESO', src: 'VL03 · Kreutzer (2021); Earned/Paid/Shared/Owned', chapter: 6,
+    theory: 'Das Leistungsversprechen wandelt sich von der Produkt- zur sozialen Orientierung («Du gehörst zu uns»). Erfolgsfaktoren sind Relevanz, Erwartungsmanagement, Touchpoints und Ergebnisorientierung.',
+    here: 'Wir werben mit dem sozialen Erlebnis («Du pendelst nicht mehr allein.») über Earned (HSG-Kanäle, Vereine), Shared (Einladungslinks), Owned (@campuscommuters.ch, App) und Offline-Touchpoints – im Pilot bewusst ohne Paid-Budget.',
+  },
+  influencer: {
+    title: 'HSG-Multiplikatoren & Influencer Marketing', src: 'VL03 · Two-Step-Flow; Mörk (2023); Deges (2018)', chapter: 6,
+    theory: 'Meinungsführer und Nano-Influencer wirken als glaubwürdige Multiplikatoren, wenn Personality-, Brand-, Content- und Zielgruppen-Fit sowie Reputation stimmen.',
+    here: 'Einbindung pendelnder Studierender, Studierendenvereine und Streckenhosts in 4 Schritten (Identifizieren, in Richtung, mit, durch Influencer). Bewusster Verzicht auf virtuelle Influencer wegen Authentizität und Vertrauen (B5).',
   },
   soc: {
-    title: 'Sense of Community & Flow-Ethik', src: 'VL04_1 · Communitypsychologie & Positive Psychologie', chapter: 6,
-    theory: 'Zugehörigkeit entsteht aus Ähnlichkeit, Verlässlichkeit und Regeln; hoher Flow mit hoher Telepräsenz fördert hingegen FOMO und Sucht (Roberts & David, 2023).',
-    here: 'Wöchentliche Rituale schaffen Sense of Community; zugleich verhindern fehlender Endlos-Feed und zeitlich begrenzte Zug-Chats schädlichen Screen-Flow.',
+    title: 'Dauerhafter Erfolg & Sense of Community', src: 'VL04_1 · Communitypsychologie; VL04_2 · Feedbackschleife', chapter: 6,
+    theory: 'Sense of Community entsteht durch Ähnlichkeit, Verlässlichkeit und das Gefühl, Teil einer stabilen Struktur zu sein. Offene Feedbackschleifen sichern nachhaltige Akzeptanz.',
+    here: 'Vierstufiger Kreislauf: Nachschub (~3\'000 neue HSG-Studierende/Jahr) → erste gemeinsame Fahrt → feste Stammgruppe als Ritual → aktive Mitglieder werden Hosts. Monatliche Kurzumfragen mit sichtbarer Rückmeldung schliessen die Feedbackschleife.',
   },
   bestpractice: {
-    title: 'Superfans, Feedbackschleife & Monetarisierung', src: 'VL04_1 & VL04_2 · Best Practices', chapter: 6,
-    theory: 'Aktive Superfans tragen die Community, schnelle Feedbackschleifen sichern Vertrauen, und die Finanzierung muss zur Identität passen.',
-    here: 'Superfans erhalten die Host-Rolle, Feedback fliesst über Streckengruppe & Kurzumfragen ein, und der Betrieb bleibt für Studierende kostenlos (Partner-/HSG-Sponsoring statt Datenverkauf).',
+    title: 'Superfans, Host-Cockpit & Kommerzialisierung', src: 'VL04_1 · Monetarisierung; VL04_2 · Best Practices', chapter: 6,
+    theory: 'Superfans erhalten Anerkennung statt Leistungsdruck; Kennzahlen steuern das Management; Monetarisierung muss zur Community-Identität passen.',
+    here: 'Das integrierte Host-Cockpit (#/cockpit) misst Kennzahlen direkt ohne Dritt-Tool. Kosten decken ab Stufe 2 Logo-Partner, HSG/SHSG, gekennzeichnete lokale Anzeigen und ab Stufe 4 Bahnhofs-Partner-Rabatte – ohne Abos, ohne Datenverkauf, kostenlos für Studierende.',
   },
 };
 
 export const CHAPTERS = {
-  1: 'Einführung / Motivation', 2: 'Zielgruppe', 3: 'Kommunikationsdesign', 4: 'Informationsdesign', 5: 'Visuelles Design', 6: 'Community Management',
+  1: 'Einführung / Motivation',
+  2: 'Zielgruppe',
+  3: 'Kommunikationsdesign',
+  4: 'Informationsdesign',
+  5: 'Visuelles Design',
+  6: 'Community Management',
 };

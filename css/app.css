@@ -22,7 +22,7 @@
 html, body { margin: 0; height: 100%; }
 body { font-family: Inter, -apple-system, 'Segoe UI', Roboto, sans-serif; color: var(--ink); background: var(--bg); font-size: 15px; line-height: 1.45; -webkit-font-smoothing: antialiased; font-feature-settings: 'cv11', 'ss01'; }
 @media (min-width: 700px) {
-  body:not([data-route="beamer"]) { background: radial-gradient(1200px 600px at 20% -10%, #dfeadf 0, transparent 60%), radial-gradient(900px 500px at 110% 110%, #e9e1cf 0, transparent 55%), var(--bg); }
+  body:not([data-route="beamer"]):not([data-route="cockpit"]) { background: radial-gradient(1200px 600px at 20% -10%, #dfeadf 0, transparent 60%), radial-gradient(900px 500px at 110% 110%, #e9e1cf 0, transparent 55%), var(--bg); }
 }
 h1, h2, h3 { margin: 0 0 .3em; letter-spacing: -.02em; line-height: 1.15; }
 h1 { font-size: 26px; font-weight: 750; } h2 { font-size: 22px; font-weight: 720; } h3 { font-size: 16px; font-weight: 680; }
@@ -278,7 +278,7 @@ body[data-route="join"] #view, body[data-route="einsteigen"] #view { padding-bot
 #nav a.on { color: var(--g700); }
 #nav a.on svg { stroke-width: 2.2; }
 .mode-badge { display: none !important; position: fixed; top: 8px; right: 8px; z-index: 950; font-size: 10.5px; font-weight: 600; background: rgba(255,255,255,.85); backdrop-filter: blur(8px); padding: 3px 9px; border-radius: 999px; color: var(--ink2); box-shadow: 0 2px 8px rgba(0,0,0,.08); pointer-events: none; display: flex; align-items: center; gap: 5px; }
-body[data-route="join"] .mode-badge, body[data-route="beamer"] .mode-badge { display: none; }
+body[data-route="join"] .mode-badge, body[data-route="beamer"] .mode-badge, body[data-route="cockpit"] .mode-badge { display: none; }
 body[data-route="heute"] .mode-badge, body[data-route="strecke"] .mode-badge, body[data-route="profil"] .mode-badge, body[data-route="theorie"] .mode-badge { top: auto; bottom: calc(var(--nav-h) + 18px + var(--safe-b)); right: 50%; transform: translateX(50%); opacity: .8; }
 .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; margin-right: 5px; }
 .dot.ok { background: #2bb562; box-shadow: 0 0 0 3px rgba(43,181,98,.2); animation: pulse 2s infinite; } .dot.warn { background: #e0a21b; }
@@ -289,14 +289,14 @@ body[data-route="heute"] .mode-badge, body[data-route="strecke"] .mode-badge, bo
 /* ---------- Karte ---------- */
 #map-layer { position: fixed; inset: 0; z-index: 0; }
 #map { position: absolute; inset: 0; }
-body[data-route="beamer"] #map { background: #0e1110; }
+body[data-route="beamer"] #map, body[data-route="cockpit"] #map { background: #0e1110; }
 /* Karte am PC in der 460px-App-Spalte halten */
 body[data-route="karte"] #map-layer, body[data-route="karte"] #view { width: min(100%, var(--w)); max-width: var(--w); left: 0; right: 0; top: 0; bottom: 0; margin: 0 auto; }
 body[data-route="karte"] #map-layer { box-shadow: var(--sh-lg); }
 body[data-route="karte"] #view { position: fixed; pointer-events: none; padding: 0; z-index: 500; }
 /* Beamer bleibt Vollbild */
-body[data-route="beamer"] #view { max-width: none; position: fixed; inset: 0; pointer-events: none; padding: 0; z-index: 500; }
-body[data-route="karte"] #view > *, body[data-route="beamer"] #view > * { pointer-events: none; }
+body[data-route="beamer"] #view, body[data-route="cockpit"] #view { max-width: none; position: fixed; inset: 0; pointer-events: none; padding: 0; z-index: 500; }
+body[data-route="karte"] #view > *, body[data-route="beamer"] #view > *, body[data-route="cockpit"] #view > * { pointer-events: none; }
 .map-ui > *, .beamer > * { pointer-events: auto; }
 .map-ui { position: absolute; inset: 0; pointer-events: none !important; }
 .glass { background: rgba(255,255,255,.86); backdrop-filter: blur(14px) saturate(1.5); -webkit-backdrop-filter: blur(14px) saturate(1.5); border-radius: 14px; box-shadow: 0 6px 24px -8px rgba(0,0,0,.25), 0 0 0 1px rgba(0,0,0,.04); }
@@ -345,9 +345,9 @@ body[data-route="karte"] .leaflet-bottom.leaflet-right { bottom: calc(var(--nav-
 .tm-flash::before { content: ''; position: absolute; left: 50%; top: 50%; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; border: 3px solid #7fe0a4; animation: ring 1.4s ease-out infinite; }
 @keyframes ring { from { transform: scale(.5); opacity: 1; } to { transform: scale(5); opacity: 0; } }
 .tm-sel .tm-arrow { box-shadow: 0 0 0 4px rgba(15,92,50,.35); }
-body[data-route="beamer"] .tm-reg .tm-arrow { background: #8890e0; }
-body[data-route="beamer"] .tm-reg .tm-arrow::after { border-bottom-color: #8890e0; }
-body[data-route="beamer"] .tm-lbl { background: #1d2420; color: #e6efe9; }
+body[data-route="beamer"] .tm-reg .tm-arrow, body[data-route="cockpit"] .tm-reg .tm-arrow { background: #8890e0; }
+body[data-route="beamer"] .tm-reg .tm-arrow::after, body[data-route="cockpit"] .tm-reg .tm-arrow::after { border-bottom-color: #8890e0; }
+body[data-route="beamer"] .tm-lbl, body[data-route="cockpit"] .tm-lbl { background: #1d2420; color: #e6efe9; }
 
 /* ---------- Sheet ---------- */
 .sheet-bg { position: fixed; inset: 0; background: rgba(6, 20, 12, .35); opacity: 0; transition: opacity .25s; z-index: 1000; }
@@ -420,12 +420,12 @@ body[data-route="beamer"] .tm-lbl { background: #1d2420; color: #e6efe9; }
 .pop b { display: block; font-size: 22px; } .pop small { color: var(--mute); font-size: 14px; }
 .pop.out { transition: all .6s; opacity: 0; transform: translateX(40px); }
 @keyframes popin { from { transform: translateY(-30px) scale(.8); opacity: 0; } }
-body[data-route="beamer"] .leaflet-control-zoom { display: none; }
-body[data-route="beamer"] .leaflet-control-attribution { background: rgba(0,0,0,.5) !important; color: #aaa; }
-body[data-route="beamer"] .leaflet-control-attribution a { color: #ccc; }
-body[data-route="beamer"] .demo-tag { font-size: 10px; }
-body[data-route="beamer"] .pb { width: 28px; height: 28px; font-size: 13px; line-height: 28px; }
-body[data-route="beamer"] .pc { width: 44px; height: 44px; } body[data-route="beamer"] .pc span { width: 33px; height: 33px; font-size: 15px; }
+body[data-route="beamer"] .leaflet-control-zoom, body[data-route="cockpit"] .leaflet-control-zoom { display: none; }
+body[data-route="beamer"] .leaflet-control-attribution, body[data-route="cockpit"] .leaflet-control-attribution { background: rgba(0,0,0,.5) !important; color: #aaa; }
+body[data-route="beamer"] .leaflet-control-attribution a, body[data-route="cockpit"] .leaflet-control-attribution a { color: #ccc; }
+body[data-route="beamer"] .demo-tag, body[data-route="cockpit"] .demo-tag { font-size: 10px; }
+body[data-route="beamer"] .pb, body[data-route="cockpit"] .pb { width: 28px; height: 28px; font-size: 13px; line-height: 28px; }
+body[data-route="beamer"] .pc, body[data-route="cockpit"] .pc { width: 44px; height: 44px; } body[data-route="beamer"] .pc span, body[data-route="cockpit"] .pc span { width: 33px; height: 33px; font-size: 15px; }
 @media (max-width: 800px) { .b-panel { width: auto; right: 12px; left: 12px; top: auto; bottom: 12px; max-height: 60vh; } .b-feed, .b-intents, .b-keys { display: none; } }
 .wg.pop { border-color: var(--g300); background: var(--g50); color: var(--g700); }
 
@@ -490,3 +490,39 @@ body[data-route="beamer"] .pc { width: 44px; height: 44px; } body[data-route="be
 .b-feed::-webkit-scrollbar-track { background: transparent; }
 .b-feed::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, .25); border-radius: 99px; }
 .fi { flex: none; }
+
+/* =========================================================================
+   HOST- & KERNTEAM-COCKPIT (#/cockpit)
+   ========================================================================= */
+.cockpit .b-panel { gap: 11px; padding: 18px; width: clamp(350px, 29vw, 460px); }
+.cockpit .b-brand img { width: 44px; height: 44px; border-radius: 13px; }
+.cockpit .b-brand h1 { font-size: 20px; }
+.cockpit .b-brand p { font-size: 12.5px; }
+.c-back { background: rgba(255,255,255,.12); color: #fff; padding: 6px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 650; white-space: nowrap; }
+.c-back:hover { background: rgba(255,255,255,.22); }
+.c-sec-h { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 4px; }
+.c-sec-h small { font-size: 10.5px; letter-spacing: .07em; font-weight: 700; opacity: .68; }
+.c-hint { letter-spacing: 0 !important; font-weight: 600 !important; color: #8fe0ad; opacity: .9 !important; }
+.c-kpi4 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.c-kpi4 div { background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.06); border-radius: 13px; padding: 9px 11px; }
+.c-kpi4 b { display: block; font-size: 24px; font-weight: 800; line-height: 1.1; color: #fff; font-variant-numeric: tabular-nums; }
+.c-kpi4 b.bump { animation: bump .6s cubic-bezier(.3,1.6,.5,1); color: #7fe0a4; }
+.c-kpi4 small { font-size: 11.5px; opacity: .72; }
+.cockpit .b-grid b { font-size: 21px; }
+.cockpit .b-grid div { padding: 8px 11px; }
+.c-mod { background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.07); border-radius: 14px; padding: 9px 11px; display: flex; flex-direction: column; gap: 6px; }
+.c-row { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
+.c-row b { color: #fff; font-size: 13px; }
+.c-row small { display: block; opacity: .7; font-size: 11.5px; }
+.c-ok { color: #8fe0ad; opacity: 1 !important; font-weight: 600; }
+.c-pill { background: var(--g600); color: #fff; border-radius: 999px; padding: 5px 10px; font-size: 11.5px; font-weight: 650; white-space: nowrap; }
+.c-pill:hover { background: var(--g500); }
+.c-pill.warn { background: #c0622b; }
+.c-pill.warn:hover { background: #d47036; }
+.c-pill.ghost { background: rgba(255,255,255,.12); }
+.c-ai-tag { font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 6px; background: rgba(123,167,179,.22); color: #b7dbe4; border: 1px solid rgba(123,167,179,.35); }
+.c-note { font-size: 10.5px; opacity: .58; line-height: 1.3; }
+.cockpit .b-keys { display: flex; flex-wrap: wrap; gap: 6px; opacity: .88; padding: 6px 9px; }
+.c-key { color: #eaf2ec; font-size: 11.5px; padding: 3px 6px; border-radius: 7px; display: inline-flex; align-items: center; gap: 4px; }
+.c-key:hover { background: rgba(255,255,255,.12); }
+@media (max-width: 800px) { .cockpit .b-panel { max-height: 70vh; overflow-y: auto; } .cockpit .b-keys { display: none; } }

@@ -3,7 +3,7 @@
 // Simulierte Demo-Pendler (klar als «Demo» gekennzeichnet). Deterministisch
 // pro Zug (Seed = Zug-ID): alle Geräte sehen dieselben Demo-Personen. Sie
 // steigen an echten Halten ein/aus – die Zahl an Bord ändert sich live.
-// Zweck: Cold-Start-Problem & kritische Masse in der Präsentation sichtbar machen.
+// Zweck: Cold-Start-Problem & kritische Masse im Prototyp sichtbar machen.
 // ---------------------------------------------------------------------------
 import { hash, rng, pick, zurichParts } from './util.js';
 import { touchesStGallen, HSG_STATION, positionOf, stopTimes } from './sbb.js';
@@ -20,7 +20,7 @@ function person(r, id, extra = {}) {
     name: `${pick(r, FIRST)} ${pick(r, LAST.split(''))}.`,
     program: pick(r, PROG), sem: 1 + Math.floor(r() * 6),
     course: pick(r, COURSES),
-    // Verteilung angelehnt an Umfrage (Folie 3): mehrheitlich Reden, danach Lernen & Mitfahren
+    // Verteilung angelehnt an eigene Umfrage (n = 52): mehrheitlich Reden, danach Lernen & Mitfahren
     intent: intentRoll < 0.60 ? 'talk' : intentRoll < 0.80 ? 'learn' : 'ride',
     wagon: 1 + Math.floor(r() * 12),
     role: 'member',
@@ -48,11 +48,12 @@ export function demoPassengers(t) {
   if (isRitualTrain(t)) {
     const z = t.s.findIndex((s) => s.id === '8503000');
     const w = t.s.findIndex((s) => /^Winterthur$/.test(s.n));
+    // Abgeglichen mit den drei Personas aus V24 (Mara K., Lea S., Noah M.)
     const fixed = [
-      { name: 'Mara K.', program: 'BWL', sem: 5, course: 'Corporate Finance', intent: 'learn', role: 'host' },
-      { name: 'Jonas S.', program: 'VWL', sem: 3, course: 'Statistik', intent: 'learn', b: w },
-      { name: 'Amira H.', program: 'IA', sem: 3, course: 'Makro II', intent: 'talk' },
-      { name: 'Anonym', intent: 'ride' },
+      { name: 'Mara K.', program: 'BWL', sem: 4, course: 'Corporate Finance', intent: 'learn', role: 'host' },
+      { name: 'Lea S.', program: 'MBI', sem: 2, course: 'Statistik', intent: 'learn' },
+      { name: 'Jonas S.', program: 'VWL', sem: 3, course: 'Makro II', intent: 'talk', b: w },
+      { name: 'Noah M.', program: 'Assessment', sem: 1, intent: 'ride', b: w },
     ];
     fixed.forEach((f, i) => people.push({ ...person(r, `demo-${t.k}-f${i}`), ...f, wagon: 7, b: f.b > 0 ? f.b : z, x: sgIdx }));
     for (let i = 0; i < 7; i++) people.push(person(r, `demo-${t.k}-r${i}`, { intent: 'learn', wagon: 7, b: r() < 0.7 ? z : (w > 0 ? w : z), x: sgIdx }));
@@ -89,5 +90,5 @@ export function demoOnBoard(t, now) {
   return demoPassengers(t).filter((p) => idx >= p.b && idx < p.x);
 }
 
-/** Demo-Baseline für die Pilotstrecke (für Statistiken) */
-export const DEMO_ROUTE_BASE = { members: 37, hosts: 3, ritual: 10 };
+/** Demo-Baseline für die Pilotstrecke (für Statistiken & Host-Cockpit) */
+export const DEMO_ROUTE_BASE = { members: 37, hosts: 3, ritual: 10, weeklyRides: 24, retentionPct: 64 };
