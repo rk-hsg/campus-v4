@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
 // Campus Commuters · app.js – UI, Routing, Zustand
 // ---------------------------------------------------------------------------
-import { clock, bus, $, $$, esc, hm, dayLabel, relMin, minutesUntil, initials, firstLetter, colorFor, ls, toast, throttle, INTENTS, PROGRAMS, zurichParts, haversineKm } from './util.js';
+import { clock, bus, $, $$, esc, hm, fmtChatTime, dayLabel, relMin, minutesUntil, initials, firstLetter, colorFor, ls, toast, throttle, INTENTS, PROGRAMS, zurichParts, haversineKm } from './util.js';
 import * as sbb from './sbb.js';
 import { createStore } from './store.js';
 import { demoOnBoard, demoPassengers, DEMO_ROUTE_BASE } from './sim.js';
@@ -22,6 +22,10 @@ const S = {
   waitlist: ls.get('cc_waitlist', []),
   greeted: ls.get('cc_greeted', []),
   demoReportDone: ls.get('cc_demo_rep', null),
+  reports: [],
+  localReports: ls.get('cc_local_reports', []),
+  reportsDenied: false,
+  hostOverrides: ls.get('cc_host_ovr', {}),
   gam: ls.get('cc_gam', true),
   blocked: ls.get('cc_blocked', []),
   onlyPpl: false,
@@ -32,7 +36,12 @@ const S = {
   ref: new URLSearchParams(location.search).get('ref'),
 };
 const meId = () => S.store?.uid;
-const me = () => S.members[meId()] || null;
+const roleOf = (uid, m) => S.hostOverrides[uid] || m?.role || 'member';
+const me = () => {
+  const uid = meId();
+  const m = S.members[uid];
+  return m ? { ...m, role: roleOf(uid, m) } : null;
+};
 const clean = (o) => JSON.parse(JSON.stringify(o));
 window.CC = S; // Debug in der Konsole
 
@@ -56,7 +65,19 @@ async function boot() {
     S.membersLoaded = true; firstMembers();
     recompute(); rerender();
   });
-  S.store.onLast('feed', 50, (v) => { S.feed = Object.entries(v || {}).map(([id, f]) => ({ id, ...f })).sort((a, b) => b.id.localeCompare(a.id)); if (S.route === 'cockpit') renderFeed(); });
+  S.store.onLast('feed', 50, (v) => {
+    S.feed = Object.entries(v || {})
+      .map(([id, f]) => ({ id, ...f }))
+      .sort((a, b) => (Number(b.ts) || 0) - (Number(a.ts) || 0) || (b.id > a.id ? 1 : -1));
+    if (S.route === 'cockpit') renderFeed();
+  });
+  S.store.onLast('reports', 40, (v) => {
+    S.reportsDenied = false;
+    S.reports = Object.entries(v || {})
+      .map(([id, r]) => ({ id, ...r }))
+      .sort((a, b) => (Number(b.ts) || 0) - (Number(a.ts) || 0));
+    rerender();
+  }, () => { S.reportsDenied = true; rerender(); });
   S.store.on('rsvp', (v) => { S.rsvp = v || {}; rerender(); });
   if (S.store.mode === 'firebase') {
     S.store.on('net', (v) => {
@@ -145,7 +166,7 @@ function realOnTrain(k) {
   const out = [];
   for (const [uid, m] of Object.entries(S.members)) {
     if (!m?.board || m.board.k !== k || S.blocked.includes(uid)) continue;
-    out.push({ id: uid, name: m.name, intent: m.intent, program: m.program, sem: m.sem, wagon: m.board.wagon, boardName: m.board.from?.n, boardId: m.board.from?.id, role: m.role, me: uid === meId() });
+    out.push({ id: uid, name: m.name, intent: m.intent, program: m.program, sem: m.sem, wagon: m.board.wagon, boardName: m.board.from?.n, boardId: m.board.from?.id, role: roleOf(uid, m), me: uid === meId() });
   }
   return out;
 }
@@ -166,7 +187,7 @@ const pplOn = (k) => {
   if (S.people.has(k)) return S.people.get(k);
   // Zug noch nicht unterwegs → geplante Besetzung (wer hat sich schon angemeldet?)
   const t = trainFor(k); if (!t) return [];
-  if (sbb.trainEnd(t) < clock.now()) return [];
+  if (sbb.trainEnd(t) < clock.now() - 30 * 60000) return [];
   return [...realOnTrain(k), ...(S.demo ? demoPassengers(t) : [])];
 };
 // Datenschutz: vor dem Einsteigen nur anonyme Absichts-Punkte + Anzahl (keine Initialen)
@@ -233,7 +254,7 @@ function render(full) {
   const keep = ae && ae.id && view.contains(ae) ? { id: ae.id, v: ae.value, s: ae.selectionStart, e: ae.selectionEnd } : null;
   if (!full && keep && (S.route === 'join' || S.route === 'einsteigen')) return; // beim Tippen im Assistenten nicht stören
   const scrollers = $$('[data-keep-scroll]', view).map((el) => [el.dataset.keepScroll, el.scrollTop, el.scrollHeight - el.scrollTop - el.clientHeight < 30]);
-  const feedTop = S.route === 'cockpit' ? ($('#b-feed')?.scrollTop || 0) : 0;
+  const feedTop = S.route === 'cockpit' ? ($('.c-scroll')?.scrollTop || 0) : 0;
   const html = ({ join: vJoin, einsteigen: vJoin, heute: vHeute, karte: vKarte, strecke: vStrecke, profil: vProfil, cockpit: vCockpit, theorie: vTheorie })[S.route]?.() || '';
   view.innerHTML = html;
   $('#nav').hidden = ['join', 'cockpit', 'einsteigen'].includes(S.route) || !me();
@@ -241,7 +262,7 @@ function render(full) {
   for (const [k, top, atBottom] of scrollers) { const el = $(`[data-keep-scroll="${k}"]`, view); if (el) el.scrollTop = atBottom ? el.scrollHeight : top; }
   $$('[data-keep-scroll]', view).forEach((el) => { if (!scrollers.find((s) => s[0] === el.dataset.keepScroll)) el.scrollTop = el.scrollHeight; });
   if (keep) { const el = document.getElementById(keep.id); if (el) { el.value = keep.v; el.focus(); try { el.setSelectionRange(keep.s, keep.e); } catch { /* */ } } }
-  if (S.route === 'cockpit') { renderFeed(); const bf = $('#b-feed'); if (bf) bf.scrollTop = feedTop; }
+  if (S.route === 'cockpit') { renderFeed(); const cs = $('.c-scroll'); if (cs) cs.scrollTop = feedTop; }
   tickLive();
 }
 function renderSplash(msg) {
@@ -467,7 +488,7 @@ function vHeute() {
   const m = me(); if (!m) return '';
   const now = clock.now();
   const t = m.board ? trainFor(m.board.k) : null;
-  const onTrain = t && sbb.trainEnd(t) > now - 60000;
+  const onTrain = t && sbb.trainEnd(t) > now - 30 * 60000;
   let head;
   if (onTrain) {
     const from = stopOf(t, m.board.from.id);
@@ -506,7 +527,7 @@ function vHeute() {
       ${others && m.intent === 'talk' ? `<button class="btn big${sitBtn ? ' ghost' : ''}" data-act="focus-chat">👋 Hallo sagen</button>` : ''}
       ${th('bki')}${th('models')}${th('network')}${th('socialproof')}
     </section>
-    ${chatBox(`train-${t.k}`, `Zug-Chat · ${sbb.lineLabel(t)} → ${t.to}`, 'Nur für Mitglieder in diesem Zug · verschwindet nach der Fahrt', 'comm')}`;
+    ${chatBox(`train-${t.k}`, `Zug-Chat · ${sbb.lineLabel(t)} → ${t.to}`, 'Nur für Mitglieder in diesem Zug · schliesst 30 Min. nach Ankunft', 'comm')}`;
   }
   const ritualN = Object.keys(S.rsvp[SETTINGS.ritual.id] || {}).length + (S.demo ? DEMO_ROUTE_BASE.ritual : 0);
   const trig = nextCommuteTrigger(m);
@@ -549,17 +570,25 @@ function gamCard(m, compact) {
     <div class="card-h"><h3>Deine gemeinsame Zeit</h3>${compact ? '<a href="#/profil" class="small">alle Badges ›</a>' : ''}</div>
     <div class="stats3"><div><b>${st.streak || 0}🔥</b><small>Pendeltage in Folge</small></div><div><b>${Math.round(st.km || 0)}</b><small>km gemeinsam</small></div><div><b>${st.rides || 0}</b><small>Fahrten</small></div></div>
     ${compact ? '' : `<div class="lifecycle">${['Beobachter:in', 'Mitpendelnde', 'Stammgast', 'Streckenhost'].map((s, i) => `<div class="lc ${i <= stage ? 'on' : ''}"><i></i><small>${s}</small></div>`).join('')}</div>
-      ${stage === 2 && m.role !== 'host' ? '<button class="btn small" data-act="become-host">Streckenhost werden</button>' : ''}${th('roles')}`}
+      <p class="muted small lc-note">${stageHint(m, stage)}${stage === 3 ? ' <a href="#/cockpit" class="link inline">Host-Cockpit öffnen →</a>' : ''}</p>${th('roles')}`}
     <div class="badges">${badges.slice(0, compact ? 4 : 99).map((b) => `<span class="badge ${b.on ? 'on' : ''}" title="${esc(b.desc)}"><i>${b.icon}</i><small>${esc(b.name)}</small></span>`).join('')}</div>
     ${compact ? '' : `${th('incentives')}${th('nudging')}${th('bestpractice')}`}
   </section>`;
 }
+const STAGE_NAMES = ['Beobachter:in', 'Mitpendelnde', 'Stammgast', 'Streckenhost'];
 function stageOf(m) {
-  const st = m.stats || {};
-  if (m.role === 'host') return 3;
+  const st = m?.stats || {};
+  if (m?.role === 'host') return 3;
   if ((st.rides || 0) >= 5 || ((st.rides || 0) >= 3 && (st.msgs || 0) >= 3)) return 2;
   if ((st.rides || 0) >= 1 || (st.msgs || 0) >= 1) return 1;
   return 0;
+}
+function stageHint(m, stage) {
+  const r = m.stats?.rides || 0;
+  if (stage === 3) return 'Du bist Streckenhost – danke für deinen Einsatz auf der Strecke!';
+  if (stage === 2) return 'Du bist Stammgast. Neue Streckenhosts werden vom Kernteam im Host-Cockpit ernannt.';
+  if (stage === 1) return `Noch ${Math.max(1, 5 - r)} Fahrt${5 - r === 1 ? '' : 'en'} bis Stammgast. Neue Hosts werden später vom Kernteam angefragt.`;
+  return 'Mitlesen ist jederzeit erlaubt. Nach der ersten Fahrt oder Nachricht wirst du Mitpendelnde.';
 }
 function badgesOf(m) {
   const st = m.stats || {};
@@ -584,13 +613,30 @@ function ensureChat(ch) {
   if (chatSubs.has(ch)) return;
   chatSubs.set(ch, S.store.onLast(`chat/${ch}`, 40, (v) => { S.chats[ch] = Object.entries(v || {}).map(([id, x]) => ({ id, ...x })).sort((a, b) => a.ts - b.ts); rerender(); }));
 }
+function allReports() {
+  const map = new Map();
+  for (const r of S.localReports) map.set(r.id, r);
+  for (const r of S.reports) map.set(r.id, r);
+  return [...map.values()].sort((a, b) => (Number(b.ts) || 0) - (Number(a.ts) || 0));
+}
+function hiddenReasonFor(ch, msgId) {
+  const hit = allReports().find((r) => r.ch === ch && r.msg === msgId && r.hidden);
+  return hit ? (hit.reason || 'Netiquette') : null;
+}
 function chatBox(ch, title, sub, theoryId) {
   ensureChat(ch);
   const msgs = (S.chats[ch] || []).filter((x) => !S.blocked.includes(x.uid));
   const inputId = `chat-in-${ch.replace(/[^a-z0-9]/gi, '').slice(0, 30)}`;
   return `<section class="card chat" id="chat-${esc(ch)}">
     <div class="card-h"><h3>${esc(title)}</h3></div>${sub ? `<p class="muted small">${esc(sub)}</p>` : ''}
-    <div class="msgs" data-keep-scroll="${esc(ch)}">${msgs.map((x) => `<div class="msg ${x.uid === meId() ? 'mine' : ''}">${x.uid === meId() ? '' : `<span class="av sm" style="--c:${colorFor(x.name)}">${esc(initials(x.name))}</span>`}<div><small>${esc(x.name)}${x.host ? ' · Host' : ''} · ${hm(x.ts)}</small><p>${esc(x.text)}</p></div>${x.uid !== meId() ? `<button class="flag" data-act="report" data-ch="${esc(ch)}" data-id="${esc(x.id)}" data-uid="${esc(x.uid)}" title="Melden / blockieren">⚑</button>` : ''}</div>`).join('') || '<p class="muted small empty">Noch keine Nachrichten. Sag Hoi! 👋</p>'}</div>
+    <div class="msgs" data-keep-scroll="${esc(ch)}">${msgs.map((x) => {
+      const hid = hiddenReasonFor(ch, x.id);
+      const timeStr = ch.startsWith('train') ? hm(x.ts) : fmtChatTime(x.ts);
+      if (hid) {
+        return `<div class="msg moderated"><div><small>Moderation · ${esc(timeStr)}</small><p class="muted small">Beitrag ausgeblendet (Grund: ${esc(hid)})</p></div></div>`;
+      }
+      return `<div class="msg ${x.uid === meId() ? 'mine' : ''}">${x.uid === meId() ? '' : `<span class="av sm" style="--c:${colorFor(x.name)}">${esc(initials(x.name))}</span>`}<div><small>${esc(x.name)}${x.host ? ' · Host' : ''} · ${esc(timeStr)}</small><p>${esc(x.text)}</p></div>${x.uid !== meId() ? `<button class="flag" data-act="report" data-ch="${esc(ch)}" data-id="${esc(x.id)}" data-uid="${esc(x.uid)}" title="Melden / blockieren">⚑</button>` : ''}</div>`;
+    }).join('') || '<p class="muted small empty">Noch keine Nachrichten. Sag Hoi! 👋</p>'}</div>
     <form class="chat-in" data-act="send" data-ch="${esc(ch)}"><input id="${inputId}" maxlength="500" placeholder="Nachricht an ${ch.startsWith('train') ? 'den Zug' : 'die Strecke'} …" autocomplete="off"><button class="send" aria-label="Senden">›</button></form>
     ${theoryId ? th(theoryId) : ''}${th('ai')}
   </section>`;
@@ -667,7 +713,7 @@ const WAITLIST_ROUTES = [
 function vStrecke() {
   const real = Object.values(S.members).filter(Boolean);
   const members = real.length + (S.demo ? DEMO_ROUTE_BASE.members : 0);
-  const hosts = real.filter((m) => m.role === 'host').length + (S.demo ? DEMO_ROUTE_BASE.hosts : 0);
+  const hosts = Object.entries(S.members).filter(([u, m]) => m && roleOf(u, m) === 'host').length + (S.demo ? DEMO_ROUTE_BASE.hosts : 0);
   const ritual = S.rsvp[SETTINGS.ritual.id] || {};
   const ritualN = Object.keys(ritual).length + (S.demo ? DEMO_ROUTE_BASE.ritual : 0);
   const inRitual = !!ritual[meId()];
@@ -765,9 +811,30 @@ function newMembersToGreet() {
   return list.slice(0, 3);
 }
 
+function hostCandidates() {
+  const real = Object.entries(S.members)
+    .filter(([, m]) => m && m.name)
+    .map(([uid, m]) => {
+      const role = roleOf(uid, m);
+      const eff = { ...m, role };
+      const score = (m.stats?.msgs || 0) * 2 + (m.stats?.rides || 0) + (uid === meId() ? 0.5 : 0);
+      return { uid, name: m.name, role, stage: STAGE_NAMES[stageOf(eff)], info: `${m.program || 'HSG'} · ${STAGE_NAMES[stageOf(eff)]}`, score, me: uid === meId(), demo: false };
+    })
+    .sort((a, b) => (b.role === 'host') - (a.role === 'host') || b.score - a.score);
+  if (S.demo && real.length < 3) {
+    const leaRole = S.hostOverrides['demo-lea'] || 'member';
+    real.push({ uid: 'demo-lea', name: 'Lea S.', role: leaRole, stage: leaRole === 'host' ? 'Streckenhost' : 'Stammgast', info: `MBI · ${leaRole === 'host' ? 'Streckenhost' : 'Stammgast'}`, score: 0, me: false, demo: true });
+  }
+  return real.slice(0, 4);
+}
+
 function vCockpit() {
   const toGreet = newMembersToGreet();
+  const reps = allReports();
+  const openReps = reps.filter((r) => !r.status || r.status === 'open');
+  const doneReps = reps.filter((r) => r.status && r.status !== 'open');
   const repDone = S.demoReportDone;
+  const cands = hostCandidates();
   const exitHref = me() ? '#/heute' : '#/join';
   return `<div class="beamer cockpit">
     <aside class="b-panel glass-dark">
@@ -777,41 +844,61 @@ function vCockpit() {
         <a class="c-back" href="${exitHref}">← App</a>
       </div>
 
-      <div class="c-sec-h"><small>ERFOLGSKREISLAUF · KENNZAHLEN (INTERN)</small>${S.demo ? demoTag : ''}</div>
-      <div class="c-kpi4">
-        <div><b id="c-members">0</b><small>Mitglieder</small></div>
-        <div><b id="c-rides">0</b><small>«Mitgefahren» / Wo.</small></div>
-        <div><b id="c-ret">–</b><small>Wiederkehr 4 Wo.</small></div>
-        <div><b id="c-hosts">0</b><small>Streckenhosts</small></div>
+      <div class="c-scroll">
+        <div class="c-sec-h"><small>ERFOLGSKREISLAUF · KENNZAHLEN (INTERN)</small>${S.demo ? demoTag : ''}</div>
+        <div class="c-kpi4">
+          <div><b id="c-members">0</b><small>Mitglieder</small></div>
+          <div><b id="c-rides">0</b><small>«Mitgefahren» / Wo.</small></div>
+          <div><b id="c-ret">–</b><small>Wiederkehr 4 Wo.</small></div>
+          <div><b id="c-hosts">0</b><small>Streckenhosts</small></div>
+        </div>
+
+        <div class="b-cm">
+          <div class="card-h"><small>Kritische Masse Pilotstrecke</small><small id="b-cm-txt"></small></div>
+          <div class="meter"><span id="b-cm" style="width:0"></span></div>
+        </div>
+
+        <div class="b-grid">
+          <div><b id="b-trains">0</b><small>Züge mit Mitgliedern</small></div>
+          <div><b id="b-board">0</b><small>gerade an Bord</small></div>
+        </div>
+        <div class="b-intents" id="b-intents"></div>
+
+        <div class="c-mod">
+          <div class="c-sec-h"><small>MODERATION · 24-H-BEGRÜSSUNG</small><small class="c-hint">44 → 56 % Wiederkehr</small></div>
+          ${toGreet.length
+            ? toGreet.map((u) => `<div class="c-row"><span class="grow"><b>${esc(u.name)}</b>${u.demo ? ' ' + demoTag : ''}<small>${esc(u.info)}</small></span><button class="c-pill" data-act="c-greet" data-id="${esc(u.id)}" data-name="${esc(u.name)}">👋 Begrüssen</button></div>`).join('')
+            : '<div class="c-row"><small class="c-ok">✓ Alle neuen Mitglieder innert 24 h begrüsst</small></div>'}
+        </div>
+
+        <div class="c-mod">
+          <div class="c-sec-h"><small>GOVERNANCE · MELDUNGEN (${openReps.length} OFFEN)</small><span class="c-ai-tag" title="Erst ab Ausbau Stufe 2 geplant">KI ab Stufe 2</span></div>
+          ${openReps.map((r) => `<div class="c-row">
+            <span class="grow"><b>${esc(r.reason)}</b>${r.author ? ` · ${esc(r.author)}` : ''}<small>${esc(r.chLabel || (r.ch?.startsWith('train') ? 'Zug-Chat' : 'Streckengruppe'))} · ${esc(fmtChatTime(r.ts))}${r.text ? ` · «${esc(r.text.slice(0, 48))}${r.text.length > 48 ? '…' : ''}»` : ''}</small></span>
+            <button class="c-pill warn" data-act="c-review" data-id="${esc(r.id)}">Prüfen</button>
+          </div>`).join('')}
+          ${doneReps.slice(0, 2).map((r) => `<div class="c-row"><small class="c-ok">✓ ${esc(r.reason)} · ${esc(r.status)}</small></div>`).join('')}
+          ${S.demo && !openReps.length ? (repDone
+            ? `<div class="c-row"><small class="c-ok">✓ Demo-Fall erledigt (${esc(repDone)})</small><button class="c-pill ghost" data-act="c-rep-reset">Zurücksetzen</button></div>`
+            : `<div class="c-row"><span class="grow"><b>Mögliche Beleidigung</b> ${demoTag}<small>Zug-Chat · Kontext durch Host prüfen</small></span><button class="c-pill warn" data-act="c-review" data-id="demo">Prüfen</button></div>`) : ''}
+          ${!openReps.length && !S.demo ? '<div class="c-row"><small class="c-ok">✓ Keine offenen Meldungen</small></div>' : ''}
+          ${S.reportsDenied ? '<small class="c-note">Hinweis: Neue database.rules.json in Firebase veröffentlichen, damit Meldungen anderer Geräte hier live erscheinen (im Pilot per RLS nur für Hosts & Kernteam).</small>' : '<small class="c-note">Jeder Eingriff wird begründet; Ausschluss & Einspruch entscheidet das Kernteam.</small>'}
+        </div>
+
+        <div class="c-mod">
+          <div class="c-sec-h"><small>ROLLEN · HOST-ERNENNUNG (KERNTEAM)</small><small class="c-hint">intern · kein Ranking</small></div>
+          ${cands.length
+            ? cands.map((u) => `<div class="c-row">
+                <span class="grow"><b>${esc(u.name)}${u.me ? ' <span class="you">du</span>' : ''}${u.role === 'host' ? ' <span class="host">Host</span>' : ''}${u.demo ? ' ' + demoTag : ''}</b><small>${esc(u.info)}</small></span>
+                <button class="c-pill ${u.role === 'host' ? 'ghost' : ''}" data-act="c-host" data-uid="${esc(u.uid)}" data-name="${esc(u.name)}" data-demo="${u.demo ? '1' : ''}">${u.role === 'host' ? 'Entziehen' : '🧭 Ernennen'}</button>
+              </div>`).join('')
+            : '<div class="c-row"><small class="muted">Noch keine Mitglieder registriert.</small></div>'}
+        </div>
+
+        <div class="c-sec-h"><small>AKTIVITÄTEN · CHRONOLOGISCH</small></div>
+        <div class="b-feed" id="b-feed"></div>
       </div>
 
-      <div class="b-cm">
-        <div class="card-h"><small>Kritische Masse Pilotstrecke</small><small id="b-cm-txt"></small></div>
-        <div class="meter"><span id="b-cm" style="width:0"></span></div>
-      </div>
-
-      <div class="b-grid">
-        <div><b id="b-trains">0</b><small>Züge mit Mitgliedern</small></div>
-        <div><b id="b-board">0</b><small>gerade an Bord</small></div>
-      </div>
-      <div class="b-intents" id="b-intents"></div>
-
-      <div class="c-mod">
-        <div class="c-sec-h"><small>MODERATION · 24-H-BEGRÜSSUNG</small><small class="c-hint">44 → 56 % Wiederkehr</small></div>
-        ${toGreet.length
-          ? toGreet.map((u) => `<div class="c-row"><span class="grow"><b>${esc(u.name)}</b>${u.demo ? ' ' + demoTag : ''}<small>${esc(u.info)}</small></span><button class="c-pill" data-act="c-greet" data-id="${esc(u.id)}" data-name="${esc(u.name)}">👋 Begrüssen</button></div>`).join('')
-          : '<div class="c-row"><small class="c-ok">✓ Alle neuen Mitglieder innert 24 h begrüsst</small></div>'}
-      </div>
-
-      <div class="c-mod">
-        <div class="c-sec-h"><small>GOVERNANCE · 4-STUFEN-MODELL</small><span class="c-ai-tag" title="Erst ab Ausbau Stufe 2 geplant">KI-Werkzeug ab Stufe 2</span></div>
-        ${repDone
-          ? `<div class="c-row"><small class="c-ok">✓ Demo-Fall erledigt (${esc(repDone)})</small><button class="c-pill ghost" data-act="c-rep-reset">Zurücksetzen</button></div>`
-          : `<div class="c-row"><span class="grow"><b>Mögliche Beleidigung</b> ${demoTag}<small>Zug-Chat · Kontext durch Host prüfen</small></span><button class="c-pill warn" data-act="c-review">Prüfen</button></div>`}
-        <small class="c-note">Datenschutz: Live-Meldungen sind in Firebase write-only geschützt (Zugriff im Pilot nur für authentifizierte Hosts & Kernteam).</small>
-      </div>
-
-      <div class="b-feed" id="b-feed"></div>
       <div class="b-foot"><span data-clock></span> · ${S.store.mode === 'firebase' ? '<span><span class="dot ok"></span>Live-Sync</span> · ' : '<span><span class="dot warn"></span>Lokal</span> · '}<span id="b-net">${mapStatusHTML()}</span>${S.demo ? ' · <span class="demo-tag">Demo an</span>' : ''}${clock.isLive ? '' : ` · <b>${esc(clock.scenario.label)}</b>`}</div>
     </aside>
     <div class="b-keys glass-dark">
@@ -826,10 +913,11 @@ function vCockpit() {
 }
 function joinUrl() { return location.origin + location.pathname.replace(/index\.html$/, ''); }
 function cockpitStats() {
-  const realList = Object.values(S.members).filter(Boolean);
+  const realEntries = Object.entries(S.members).filter(([, m]) => Boolean(m));
+  const realList = realEntries.map(([, m]) => m);
   const real = realList.length;
   const members = real + (S.demo ? DEMO_ROUTE_BASE.members : 0);
-  const hosts = realList.filter((m) => m.role === 'host').length + (S.demo ? DEMO_ROUTE_BASE.hosts : 0);
+  const hosts = realEntries.filter(([u, m]) => roleOf(u, m) === 'host').length + (S.demo ? DEMO_ROUTE_BASE.hosts : 0);
   const realRides = realList.reduce((a, m) => a + (m.stats?.together || m.stats?.rides || 0), 0);
   const rides = realRides + (S.demo ? DEMO_ROUTE_BASE.weeklyRides : 0);
   const repeatReal = real ? Math.round((realList.filter((m) => (m.stats?.rides || 0) >= 2).length / real) * 100) : 0;
@@ -853,8 +941,17 @@ function cockpitStats() {
 function renderFeed() {
   const el = $('#b-feed'); if (!el) return;
   const top = el.scrollTop;
-  const txt = (f) => ({ join: `👋 <b>${esc(f.name)}</b> ist beigetreten`, board: `🚆 <b>${esc(f.name)}</b> sitzt in ${esc(f.line)} → ${esc(f.to)}`, rsvp: `☕ <b>${esc(f.name)}</b> kommt zum Stammtisch`, msg: `💬 <b>${esc(f.name)}</b> schreibt im Streckenchat`, ritual: `📅 <b>${esc(f.name)}</b> macht beim Lernzug mit` }[f.type] || '');
-  el.innerHTML = S.feed.map((f) => { const age = Date.now() - f.ts; return `<div class="fi ${age >= -5000 && age < 8000 ? 'new' : ''}"><span>${txt(f)}</span><small>${hm(f.ts)}</small></div>`; }).join('') || '<p class="muted small">Noch keine Live-Aktivitäten – steige in der App ein, um Einträge zu sehen.</p>';
+  const txt = (f) => ({
+    join: `👋 <b>${esc(f.name)}</b> ist beigetreten`,
+    board: `🚆 <b>${esc(f.name)}</b> sitzt in ${esc(f.line)} → ${esc(f.to)}`,
+    rsvp: `☕ <b>${esc(f.name)}</b> kommt zum Stammtisch`,
+    msg: `💬 <b>${esc(f.name)}</b> schreibt im Streckenchat`,
+    ritual: `📅 <b>${esc(f.name)}</b> macht beim Lernzug mit`,
+    report: `⚑ Neue Meldung (${esc(f.reason || 'Netiquette')})`,
+    host: `🧭 <b>${esc(f.name)}</b> ist jetzt Streckenhost`,
+  }[f.type] || '');
+  const sorted = [...S.feed].sort((a, b) => (Number(b.ts) || 0) - (Number(a.ts) || 0));
+  el.innerHTML = sorted.map((f) => { const age = Date.now() - f.ts; return `<div class="fi ${age >= -5000 && age < 8000 ? 'new' : ''}"><span>${txt(f)}</span><small>${esc(fmtChatTime(f.ts))}</small></div>`; }).join('') || '<p class="muted small">Noch keine Live-Aktivitäten – steige in der App ein, um Einträge zu sehen.</p>';
   el.scrollTop = top;
 }
 function announce(m) {
@@ -1021,7 +1118,27 @@ async function onClick(e) {
         <button class="btn ghost danger" data-act="block" data-uid="${esc(el.dataset.uid)}">Person blockieren</button>`);
       break;
     }
-    case 'report-send': S.store.push('reports', { ch: el.dataset.ch, msg: el.dataset.id, reason: el.dataset.r, by: meId(), ts: Date.now() }); closeSheet(); toast('Danke – Meldung ist bei Hosts & Kernteam'); break;
+    case 'report-send': {
+      const ch = el.dataset.ch; const msgId = el.dataset.id;
+      const msgObj = (S.chats[ch] || []).find((x) => x.id === msgId);
+      const chLabel = ch.startsWith('train') ? 'Zug-Chat' : `Streckengruppe ${SETTINGS.pilotRoute.name}`;
+      const rec = clean({
+        ch, chLabel, msg: msgId,
+        author: msgObj?.name || 'Mitglied',
+        authorUid: msgObj?.uid || null,
+        text: (msgObj?.text || '').slice(0, 300),
+        reason: el.dataset.r,
+        by: meId(),
+        byName: me()?.name || 'Mitglied',
+        status: 'open',
+        ts: Date.now(),
+      });
+      const id = S.store.push('reports', rec);
+      S.localReports = [{ id: id || `loc-${Date.now()}`, ...rec }, ...S.localReports].slice(0, 30);
+      ls.set('cc_local_reports', S.localReports);
+      S.store.push('feed', { type: 'report', name: me()?.name || 'Mitglied', reason: el.dataset.r, uid: meId(), ts: Date.now() });
+      closeSheet(); toast('Danke – Meldung ist im Host-Cockpit eingegangen'); break;
+    }
     case 'block': S.blocked = [...new Set([...S.blocked, el.dataset.uid])]; ls.set('cc_blocked', S.blocked); closeSheet(); recompute(); render(true); toast('Blockiert – du siehst diese Person nicht mehr'); break;
     case 'notify': {
       const m = me(); const k = m.board?.k; const t = k && trainFor(k);
@@ -1046,7 +1163,26 @@ async function onClick(e) {
     }
     case 'p-intent': await S.store.update(`members/${meId()}`, { intent: el.dataset.v }); toast(`Absicht: ${INTENTS[el.dataset.v].label}`); break;
     case 'p-save': await S.store.update(`members/${meId()}`, { times: { hin: $('#p-hin').value, zur: $('#p-zur').value } }); toast('Gespeichert ✓', 'ok'); break;
-    case 'become-host': await S.store.update(`members/${meId()}`, { role: 'host' }); confetti(); toast('🧭 Du bist jetzt Streckenhost – danke!', 'ok'); break;
+    case 'c-host': {
+      const uid = el.dataset.uid; const name = el.dataset.name; const isDemo = el.dataset.demo === '1';
+      const cur = isDemo ? (S.hostOverrides[uid] || 'member') : roleOf(uid, S.members[uid]);
+      const nextRole = cur === 'host' ? 'member' : 'host';
+      if (isDemo) {
+        S.hostOverrides[uid] = nextRole; ls.set('cc_host_ovr', S.hostOverrides);
+      } else {
+        try {
+          await S.store.set(`members/${uid}/role`, nextRole);
+          delete S.hostOverrides[uid]; ls.set('cc_host_ovr', S.hostOverrides);
+        } catch {
+          S.hostOverrides[uid] = nextRole; ls.set('cc_host_ovr', S.hostOverrides);
+        }
+        if (nextRole === 'host') S.store.push('feed', { type: 'host', name, uid: meId() || uid, ts: Date.now() });
+      }
+      if (nextRole === 'host') confetti();
+      toast(nextRole === 'host' ? `🧭 ${esc(name)} wurde als Streckenhost ernannt` : `${esc(name)} ist wieder reguläres Mitglied`, 'ok');
+      render(true);
+      break;
+    }
     case 'c-greet': {
       const id = el.dataset.id; const name = el.dataset.name;
       S.greeted = [...new Set([...S.greeted, id])];
@@ -1061,17 +1197,40 @@ async function onClick(e) {
       break;
     }
     case 'c-review': {
+      const rid = el.dataset.id || 'demo';
+      const rep = rid === 'demo' ? null : allReports().find((r) => r.id === rid);
+      const headInfo = rep
+        ? `<b>${esc(rep.reason)}</b> · ${esc(rep.author || 'Mitglied')} (${esc(rep.chLabel || 'Chat')}, ${esc(fmtChatTime(rep.ts))})${rep.text ? `<br>«${esc(rep.text)}»` : ''}`
+        : `<b>Demo-Meldung (KI-Hinweis ab Stufe 2):</b> «So eine dumme Frage, so ein Schwachsinn!»`;
       sheet(`<div class="sheet-h"><h3>Fall prüfen · 4-Stufen-Modell</h3><button class="x" data-act="close-sheet">×</button></div>
-        <p class="muted small"><b>Demo-Meldung (KI-Hinweis ab Stufe 2):</b> «So eine dumme Frage, so ein Schwachsinn!»<br><i>Regel:</i> Erst prüfen (bestärken? stehen lassen? Verstoss?), dann verhältnismässig handeln – und jeden Eingriff begründen.</p>
+        <p class="muted small">${headInfo}<br><i>Entscheidungsweg:</i> Erst prüfen (bestärken? stehen lassen? Verstoss?), dann verhältnismässig handeln – und jeden Eingriff begründen.</p>
         <div class="list">
-          <button class="li" data-act="c-rep-act" data-step="Stufe 1: Privat erinnert"><span class="grow"><b>1 · Erinnern</b><small>Privat schreiben, Regel nennen (nicht die Person)</small></span><span>›</span></button>
-          <button class="li" data-act="c-rep-act" data-step="Stufe 2: Ausgeblendet"><span class="grow"><b>2 · Ausblenden</b><small>Beitrag verbergen, Grund transparent nennen</small></span><span>›</span></button>
-          <button class="li" data-act="c-rep-act" data-step="Stufe 3: 24 h stumm"><span class="grow"><b>3 · 24 h stumm</b><small>Mitlesen möglich, Schreiben pausiert (Host-Kompetenz)</small></span><span>›</span></button>
-          <button class="li" data-act="c-rep-act" data-step="Stufe 4: An Kernteam eskaliert"><span class="grow"><b>4 · Ausschluss prüfen</b><small>Entscheid nur durch Kernteam, Einspruch innert 1 Woche</small></span><span>›</span></button>
+          <button class="li" data-act="c-rep-act" data-id="${esc(rid)}" data-step="Kein Verstoss (stehen gelassen)"><span class="grow"><b>0 · Raum geben</b><small>Sachliche Kritik aushalten, kein Eingriff nötig</small></span><span>›</span></button>
+          <button class="li" data-act="c-rep-act" data-id="${esc(rid)}" data-step="Stufe 1: Privat erinnert"><span class="grow"><b>1 · Erinnern</b><small>Privat schreiben, Regel nennen (nicht die Person)</small></span><span>›</span></button>
+          <button class="li" data-act="c-rep-act" data-id="${esc(rid)}" data-hide="1" data-step="Stufe 2: Ausgeblendet"><span class="grow"><b>2 · Ausblenden</b><small>Beitrag im Chat verbergen, Grund transparent nennen</small></span><span>›</span></button>
+          <button class="li" data-act="c-rep-act" data-id="${esc(rid)}" data-hide="1" data-step="Stufe 3: 24 h stumm"><span class="grow"><b>3 · 24 h stumm</b><small>Mitlesen möglich, Schreiben pausiert (Host-Kompetenz)</small></span><span>›</span></button>
+          <button class="li" data-act="c-rep-act" data-id="${esc(rid)}" data-hide="1" data-step="Stufe 4: An Kernteam eskaliert"><span class="grow"><b>4 · Ausschluss prüfen</b><small>Entscheid nur durch Kernteam, Einspruch innert 1 Woche</small></span><span>›</span></button>
         </div>${th('empowerment')}${th('governance')}`);
       break;
     }
-    case 'c-rep-act': S.demoReportDone = el.dataset.step; ls.set('cc_demo_rep', S.demoReportDone); closeSheet(); toast(`✓ ${esc(S.demoReportDone)} (mit Begründung)`, 'ok'); render(true); break;
+    case 'c-rep-act': {
+      const rid = el.dataset.id || 'demo';
+      const step = el.dataset.step;
+      const hide = el.dataset.hide === '1';
+      if (rid === 'demo') {
+        S.demoReportDone = step; ls.set('cc_demo_rep', step);
+      } else {
+        const patch = { status: step, hidden: hide, resolvedAt: Date.now(), resolvedBy: me()?.name || 'Host' };
+        S.localReports = S.localReports.map((r) => (r.id === rid ? { ...r, ...patch } : r));
+        if (!S.localReports.some((r) => r.id === rid)) {
+          const orig = S.reports.find((r) => r.id === rid);
+          if (orig) S.localReports = [{ ...orig, ...patch }, ...S.localReports];
+        }
+        ls.set('cc_local_reports', S.localReports);
+        S.store.update(`reports/${rid}`, patch).catch(() => { /* lokale Spiegelung greift */ });
+      }
+      closeSheet(); toast(`✓ ${esc(step)} (mit Begründung)`, 'ok'); render(true); break;
+    }
     case 'c-rep-reset': S.demoReportDone = null; ls.del('cc_demo_rep'); render(true); break;
     case 'c-scenario': startScenario(); render(true); break;
     case 'c-fit-pilot': S.follow = null; fitPilotBeamer(); break;
@@ -1080,7 +1239,7 @@ async function onClick(e) {
       if (!confirm('Konto und alle deine Daten wirklich löschen?')) break;
       await S.store.remove(`members/${meId()}`);
       for (const ev of Object.keys(S.rsvp)) S.store.remove(`rsvp/${ev}/${meId()}`);
-      ['cc_gam', 'cc_blocked', 'cc_waitlist'].forEach(ls.del);
+      ['cc_gam', 'cc_blocked', 'cc_waitlist', 'cc_greeted', 'cc_host_ovr'].forEach(ls.del);
       toast('Gelöscht. Danke fürs Mitfahren!'); S.j = null; location.hash = '#/join'; break;
     default: break;
   }

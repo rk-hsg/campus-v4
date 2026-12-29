@@ -39,7 +39,7 @@ async function firebaseStore() {
     uid,
     get connected() { return connected; },
     on(path, cb) { return D.onValue(r(path), (s) => cb(s.val()), (e) => console.warn('read', path, e.message)); },
-    onLast(path, n, cb) { return D.onValue(D.query(r(path), D.orderByChild('ts'), D.limitToLast(n)), (s) => cb(s.val())); },
+    onLast(path, n, cb, onErr) { return D.onValue(D.query(r(path), D.orderByChild('ts'), D.limitToLast(n)), (s) => cb(s.val()), (e) => { console.warn('read', path, e.message); onErr?.(e); }); },
     once: async (path) => (await D.get(r(path))).val(),
     set: (path, v) => D.set(r(path), v),
     update: (path, v) => D.update(r(path), v),

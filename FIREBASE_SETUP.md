@@ -37,7 +37,7 @@ Damit niemand ein Passwort braucht, die Daten aber trotzdem geschützt sind.
 3. Den kompletten Inhalt der Datei **`database.rules.json`** (liegt im selben Ordner wie diese Anleitung) hineinkopieren.
 4. **«Veröffentlichen»** / «Publish».
 
-Die Regeln sorgen dafür, dass jede Person nur ihr eigenes Profil ändern kann und Chatnachrichten nicht gefälscht werden können.
+Die Regeln sorgen dafür, dass jede Person nur ihr eigenes Profil ändern kann und Chatnachrichten nicht gefälscht werden können. Für die Demo sind `reports` und `members/$uid/role` so freigeschaltet, dass das Host-Cockpit Meldungen live prüfen und Hosts ernennen kann (im produktiven Supabase-Pilot wird das per Row-Level Security auf authentifizierte Hosts & Kernteam beschränkt).
 
 ## Schritt 5 · Web-App registrieren & Konfiguration kopieren (1 Min.)
 

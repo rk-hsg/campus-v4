@@ -16,7 +16,7 @@ Sieh, wer aus der HSG in deinem Zug sitzt – und ob die Person **reden**, **ler
 | **Strecke** | Kritische-Masse-Meter (Zielgrösse: 80 Mitglieder), Warteliste für Phase-2-Strecken (ab 25 Interessierten), Lernzug-Ritual (Di 07:07, Wagen 7), Stammtisch-RSVP, Netiquette, Streckenchat mit Melden (an Hosts & Kernteam) und Blockieren. |
 | **Profil** | Pendelprofil, Membership Life Cycle (`Beobachter:in → Mitpendelnde → Stammgast → Streckenhost`), Badges & Streaks (jederzeit abschaltbar), Daten löschen. |
 | **Theorie-Ebene** | Bei jeder Funktion ein 🎓-Chip: «Warum so?» mit dem Kurskonzept dahinter. Vollständige Übersicht mit **32 Kurskonzepten** unter `#/theorie`, deckungsgleich zur 6-teiligen Struktur der schriftlichen Gruppenarbeit. |
-| **Host-Cockpit** | `#/cockpit` (Alias `#/beamer`) – Vollbild-Live-Karte mit internem Dashboard für Hosts & Kernteam: Erfolgskreislauf-KPIs (Mitglieder, «Mitgefahren»/Woche, Wiederkehrquote, Streckenhosts), Kritische Masse, 24-h-Begrüssung (Empowerment-Moderation), 4-Stufen-Prüfung für Meldungen (Demo) und Live-Feed. |
+| **Host-Cockpit** | `#/cockpit` (Alias `#/beamer`) – Vollbild-Live-Karte mit internem Dashboard für Hosts & Kernteam: Erfolgskreislauf-KPIs (Mitglieder, «Mitgefahren»/Woche, Wiederkehrquote, Streckenhosts), Kritische Masse, 24-h-Begrüssung (Empowerment-Moderation), echte Meldungen inkl. 4-Stufen-Prüfung & Ausblenden, Host-Ernennung durch das Kernteam (ohne öffentliches Ranking) und chronologischer Live-Feed mit Datum. |
 | **Szenario «Lea»** | Taste **S** im Host-Cockpit (oder Button im Profil): Zeitreise zu Dienstag 06:58, Zeitraffer ×20 – der Lernzug mit 11 Mitgliedern (inkl. Personas Mara K., Lea S. und Noah M.) fährt live von Zürich nach St. Gallen. |
 
 Simulierte **Demo-Pendler** (klar als «Demo» markiert) zeigen, wie die Community bei wachsender Dichte aussieht. Ein-/ausschaltbar (Taste **D** im Cockpit oder Schalter im Profil).
@@ -43,7 +43,7 @@ Tasten im Host-Cockpit: **D** Demo · **S** Szenario · **F** Vollbild · **C** 
 ## Technik
 
 - Reines HTML/CSS/JavaScript (PWA via `manifest.webmanifest`), kein Build-Schritt, keine Abhängigkeit von externen CDNs (Leaflet, Firebase, QR-Code und Inter-Schriften liegen lokal in `vendor/`).
-- **Daten:** Firebase Realtime Database (EU-Standort `europe-west1`, anonyme Anmeldung, Sicherheitsregeln in `database.rules.json` inkl. write-only `reports`) – oder automatisch lokaler Modus ohne Konfiguration.
+- **Daten:** Firebase Realtime Database (EU-Standort `europe-west1`, anonyme Anmeldung, Sicherheitsregeln in `database.rules.json`) – oder automatisch lokaler Modus ohne Konfiguration.
 - **Karte:** reduzierter Schweiz-Umriss mit Seen (BFS/swisstopo, `assets/ch.geo.json`), grosse Städte, BAV-Schienennetz (swisstopo) in HSG-Grün – frei nutzbar, kein API-Key. **Fahrplan:** opendata.ch.
 - **Datenschutz:** Kein GPS wird gespeichert (der Standort dient nur der Bahnhofsuche im Browser). Sichtbar ist nur «welcher Zug», und nur während der Fahrt. «Nur mitfahren» = anonym gezählt.
 

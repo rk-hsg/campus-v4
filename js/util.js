@@ -52,11 +52,23 @@ export function esc(s) {
 
 const TZ = 'Europe/Zurich';
 const fmtHM = new Intl.DateTimeFormat('de-CH', { hour: '2-digit', minute: '2-digit', timeZone: TZ });
+const fmtDM = new Intl.DateTimeFormat('de-CH', { day: '2-digit', month: '2-digit', timeZone: TZ });
+const fmtYMD = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: TZ });
 const fmtDay = new Intl.DateTimeFormat('de-CH', { weekday: 'long', day: 'numeric', month: 'long', timeZone: TZ });
 const fmtWd = new Intl.DateTimeFormat('de-CH', { weekday: 'short', timeZone: TZ });
 export const hm = (ms) => (ms ? fmtHM.format(new Date(ms)) : '–');
 export const dayLabel = (ms) => fmtDay.format(new Date(ms));
 export const weekdayShort = (ms) => fmtWd.format(new Date(ms)).replace('.', '');
+/** Heute: «14:05», gestern: «Gestern, 18:30», älter: «27.12., 08:40» */
+export function fmtChatTime(ms, refMs = Date.now()) {
+  if (!ms) return '–';
+  const dKey = fmtYMD.format(new Date(ms));
+  const todayKey = fmtYMD.format(new Date(refMs));
+  if (dKey === todayKey) return hm(ms);
+  const yestKey = fmtYMD.format(new Date(refMs - 864e5));
+  if (dKey === yestKey) return `Gestern, ${hm(ms)}`;
+  return `${fmtDM.format(new Date(ms))}, ${hm(ms)}`;
+}
 
 /** "YYYY-MM-DD HH:mm" in Zürcher Lokalzeit (für transport.opendata.ch) */
 export function apiDateTime(ms) {
