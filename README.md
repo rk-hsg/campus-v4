@@ -15,7 +15,7 @@ Sieh, wer aus der HSG in deinem Zug sitzt – und ob die Person **reden**, **ler
 | **Heute** | Mein Zug mit Live-Fortschritt, nächster Halt, wer an Bord ist (inkl. «steigt in Winterthur ein»), «Zum Reden/Lernen dazusetzen», Zug-Chat. |
 | **Strecke** | Kritische-Masse-Meter (Zielgrösse: 80 Mitglieder), Warteliste für Phase-2-Strecken (ab 25 Interessierten), Lernzug-Ritual (Di 07:07, Wagen 7), Stammtisch-RSVP, Netiquette, Streckenchat mit Melden (an Hosts & Kernteam) und Blockieren. |
 | **Profil** | Pendelprofil, Membership Life Cycle (`Beobachter:in → Mitpendelnde → Stammgast → Streckenhost`), Badges & Streaks (jederzeit abschaltbar), Daten löschen. |
-| **Theorie-Ebene** | Bei jeder Funktion ein 🎓-Chip: «Warum so?» mit dem Kurskonzept dahinter. Vollständige Übersicht mit **32 Kurskonzepten** unter `#/theorie`, deckungsgleich zur 6-teiligen Struktur der schriftlichen Gruppenarbeit. |
+| **Theorie-Ebene** | Bei jeder Funktion ein 🎓-Chip: «Warum so?» mit dem Kurskonzept dahinter. Standardmässig sauber ausgeblendet; aktivierbar im Profil oder direkt per URL-Parameter **`?theorie=1`** (z. B. `index.html?theorie=1` oder `#/heute?theorie=1`, deaktivieren mit `?theorie=0`). Vollständige Übersicht mit **32 Kurskonzepten** (aufklappbar nach Kapiteln) unter `#/theorie`, deckungsgleich zur 6-teiligen Struktur der schriftlichen Gruppenarbeit. |
 | **Host-Cockpit** | `#/cockpit` (Alias `#/beamer`) – Vollbild-Live-Karte mit internem Dashboard für Hosts & Kernteam: Erfolgskreislauf-KPIs (Mitglieder, «Mitgefahren»/Woche, Wiederkehrquote, Streckenhosts), Kritische Masse, 24-h-Begrüssung (Empowerment-Moderation), echte Meldungen inkl. 4-Stufen-Prüfung & Ausblenden, Host-Ernennung durch das Kernteam (ohne öffentliches Ranking) und chronologischer Live-Feed mit Datum. |
 | **Szenario «Lea»** | Taste **S** im Host-Cockpit (oder Button im Profil): Zeitreise zu Dienstag 06:58, Zeitraffer ×20 – der Lernzug mit 11 Mitgliedern (inkl. Personas Mara K., Lea S. und Noah M.) fährt live von Zürich nach St. Gallen. |
 
@@ -35,7 +35,7 @@ Lokal testen: `python3 -m http.server 8080` im Ordner, dann `http://localhost:80
 
 1. **App starten** (`index.html`): In 3 Taps Absicht wählen, Bahnhof/Zug wählen und einsteigen.
 2. **Strecke & Profil prüfen:** Kritische Masse (`80 Mitglieder`), Phase-2-Warteliste, Netiquette, abschaltbare Gamification und Kontolöschung testen.
-3. **Theorie-Ebene öffnen:** Im Profil «Theorie-Ebene» einschalten oder direkt `#/theorie` öffnen (32 verknüpfte Konzepte aus VL01–VL04 & Gastvortrag).
+3. **Theorie-Ebene öffnen:** `?theorie=1` anhängen (blendet die 🎓-Chips sofort bei allen Funktionen ein), im Profil umschalten oder direkt `#/theorie` öffnen (32 aufklappbare Konzepte aus VL01–VL04 & Gastvortrag).
 4. **Host-Cockpit öffnen:** Im Profil `🧭 Host-Cockpit` (`#/cockpit`) wählen → Kennzahlen, 24-h-Begrüssung, 4-Stufen-Prüfung und per **S** das Szenario «Dienstag 07:07» im Zeitraffer ansehen.
 
 Tasten im Host-Cockpit: **D** Demo · **S** Szenario · **F** Vollbild · **C** Schweiz · **Z** Pilotstrecke · **Esc** zurück.

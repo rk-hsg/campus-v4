@@ -10,6 +10,19 @@ import { THEORY, CHAPTERS } from './theory.js';
 import { SETTINGS } from './config.js';
 
 // ------------------------------- Zustand ----------------------------------
+function parseTheoryFlag(qs) {
+  const v = new URLSearchParams(qs || '').get('theorie');
+  if (v === '1' || v === 'true') return true;
+  if (v === '0' || v === 'false') return false;
+  return null;
+}
+function readHashTheoryFlag() {
+  const i = location.hash.indexOf('?');
+  return i >= 0 ? parseTheoryFlag(location.hash.slice(i + 1)) : null;
+}
+const initTheoryFlag = readHashTheoryFlag() ?? parseTheoryFlag(location.search);
+if (initTheoryFlag !== null) ls.set('cc_theory', initTheoryFlag);
+
 const S = {
   store: null,
   members: {},          // uid → member (alle, persistent)
@@ -18,7 +31,7 @@ const S = {
   people: new Map(),    // trainKey → [personen an bord]
   route: '',
   demo: ls.get('cc_demo', true),
-  theory: ls.get('cc_theory', false),
+  theory: initTheoryFlag ?? ls.get('cc_theory', false),
   waitlist: ls.get('cc_waitlist', []),
   greeted: ls.get('cc_greeted', []),
   demoReportDone: ls.get('cc_demo_rep', null),
@@ -214,6 +227,8 @@ function fitChBeamer() {
   mapCtl?.fitBounds(CH_VIEW_BOUNDS, { paddingTopLeft: [w + 40, 30], paddingBottomRight: [30, 30] });
 }
 function route() {
+  const hashTheory = readHashTheoryFlag();
+  if (hashTheory !== null && hashTheory !== S.theory) { S.theory = hashTheory; ls.set('cc_theory', hashTheory); }
   const raw = (location.hash.replace(/^#\/?/, '') || '').split('?')[0];
   const r = raw === 'beamer' ? 'cockpit' : raw; // Alias für bestehende Links
   const known = ['heute', 'karte', 'strecke', 'profil', 'cockpit', 'theorie', 'join', 'einsteigen'];
