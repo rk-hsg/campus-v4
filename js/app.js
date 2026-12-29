@@ -26,6 +26,7 @@ const S = {
   localReports: ls.get('cc_local_reports', []),
   reportsDenied: false,
   hostOverrides: ls.get('cc_host_ovr', {}),
+  thOpen: new Set(),
   gam: ls.get('cc_gam', true),
   blocked: ls.get('cc_blocked', []),
   onlyPpl: false,
@@ -793,9 +794,28 @@ function vTheorie() {
   const by = {};
   for (const [id, c] of Object.entries(THEORY)) (by[c.chapter] ||= []).push([id, c]);
   const total = Object.keys(THEORY).length;
+  const chKeys = Object.keys(CHAPTERS).filter((ch) => by[ch]?.length);
+  const allOpen = chKeys.every((ch) => S.thOpen.has(ch));
   return `<header class="route-h"><small>«WARUM SO?» · ${total} KURSKONZEPTE</small><h1>Theorie hinter der App</h1><p>Jede Funktion ist auf ein Konzept aus dem Kurs Community Management (HS26) zurückgeführt – deckungsgleich zur 6-teiligen Struktur der schriftlichen Gruppenarbeit.</p></header>
-  <div class="pad">${Object.keys(CHAPTERS).map((ch) => (by[ch]?.length ? `<h2 class="ch-h"><span>${ch}</span>${esc(CHAPTERS[ch])}</h2>${by[ch].map(([id, c]) => theoryCard(id, c)).join('')}` : '')).join('')}
-  ${me() ? '<a class="btn big ghost" href="#/cockpit">🧭 Zum Host-Cockpit</a>' : '<a class="btn big" href="#/join">Jetzt beitreten</a>'}</div>`;
+  <div class="pad">
+    <div class="th-bar">
+      <small class="muted">Kapitel antippen zum Aufklappen</small>
+      <button class="btn small ghost" data-act="th-toggle-all">${allOpen ? 'Alle zuklappen' : 'Alle aufklappen'}</button>
+    </div>
+    ${chKeys.map((ch) => {
+      const open = S.thOpen.has(ch);
+      const list = by[ch];
+      return `<section class="th-ch ${open ? 'open' : ''}">
+        <button class="th-ch-btn" data-act="th-ch" data-ch="${ch}" aria-expanded="${open}">
+          <span class="th-num">${ch}</span>
+          <span class="grow"><b>${esc(CHAPTERS[ch])}</b><small>${list.length} Konzept${list.length === 1 ? '' : 'e'}</small></span>
+          <i class="th-chev" aria-hidden="true">›</i>
+        </button>
+        ${open ? `<div class="th-ch-body">${list.map(([id, c]) => theoryCard(id, c)).join('')}</div>` : ''}
+      </section>`;
+    }).join('')}
+    ${me() ? '<a class="btn big ghost" href="#/cockpit">🧭 Zum Host-Cockpit</a>' : '<a class="btn big" href="#/join">Jetzt beitreten</a>'}
+  </div>`;
 }
 const theoryCard = (id, c) => `<article class="card theory" id="t-${id}"><small class="eyebrow">${esc(c.src)}</small><h3>${esc(c.title)}</h3><p>${esc(c.theory)}</p><div class="here"><b>So in der App:</b> ${esc(c.here)}</div></article>`;
 
@@ -977,7 +997,7 @@ function sheet(html) {
 function closeSheet() { $$('.sheet,.sheet-bg').forEach((e) => e.remove()); if (S.sel) { S.sel = null; recompute(); } }
 function theorySheet(id) {
   const c = THEORY[id]; if (!c) return;
-  sheet(`<div class="sheet-h"><span class="eyebrow">Kapitel ${c.chapter} · ${esc(CHAPTERS[c.chapter])}</span><button class="x" data-act="close-sheet">×</button></div>${theoryCard(id, c)}<a class="link" href="#/theorie" data-act="close-sheet">Alle Konzepte ansehen →</a>`);
+  sheet(`<div class="sheet-h"><span class="eyebrow">Kapitel ${c.chapter} · ${esc(CHAPTERS[c.chapter])}</span><button class="x" data-act="close-sheet">×</button></div>${theoryCard(id, c)}<a class="link" href="#/theorie" data-act="th-open-ch" data-ch="${c.chapter}">Kapitel ${c.chapter} & alle Konzepte ansehen →</a>`);
 }
 function confetti() {
   const host = document.createElement('div'); host.className = 'confetti';
@@ -1062,6 +1082,21 @@ async function onClick(e) {
     case 'j-finish': if (j.mode !== 'board' && !j.rules) return; await finishJoin(true); break;
     case 'netiquette': sheet(`<div class="sheet-h"><h3>Netiquette</h3><button class="x" data-act="close-sheet">×</button></div><ol class="rules-ol"><li>Respektvoll im Chat <b>und</b> im Zug.</li><li>Wer «nur mitfahren» angibt, wird nicht angesprochen.</li><li>Kein Live-Standort – nur der Zug ist sichtbar, und nur während der Fahrt.</li><li>Probleme melden: an Streckenhosts und an das Kernteam (auch wenn ein Host beteiligt ist).</li><li>Nur eigene oder frei lizenzierte Lernunterlagen teilen (Urheberrecht).</li><li>Keine KI-Teilnehmer im Chat – ein optionaler Brücken-Bot ist stets klar gekennzeichnet (Art. 50 KI-VO).</li></ol>`); break;
     case 'theory': theorySheet(el.dataset.id); break;
+    case 'th-ch': {
+      const ch = el.dataset.ch;
+      if (S.thOpen.has(ch)) S.thOpen.delete(ch); else S.thOpen.add(ch);
+      render(true); break;
+    }
+    case 'th-toggle-all': {
+      const chKeys = Object.keys(CHAPTERS);
+      if (chKeys.every((ch) => S.thOpen.has(ch))) S.thOpen.clear();
+      else chKeys.forEach((ch) => S.thOpen.add(ch));
+      render(true); break;
+    }
+    case 'th-open-ch': {
+      if (el.dataset.ch) S.thOpen.add(el.dataset.ch);
+      closeSheet(); break;
+    }
     case 'close-sheet': closeSheet(); break;
     case 'alight': await S.store.update(`members/${meId()}`, { board: null }); toast('Ausgestiegen – bis zur nächsten Fahrt!'); break;
     case 'sit-learn': {
