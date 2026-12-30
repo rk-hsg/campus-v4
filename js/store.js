@@ -5,12 +5,12 @@
 //  • Lokal (localStorage + BroadcastChannel; Fallback ohne Konfiguration)
 // ---------------------------------------------------------------------------
 import { firebaseConfig } from './config.js';
-import { ls } from './util.js';
+import { ls, TOUR } from './util.js';
 
 const configured = () => firebaseConfig && firebaseConfig.apiKey && firebaseConfig.databaseURL;
 
 export async function createStore() {
-  if (configured()) {
+  if (configured() && !TOUR) {
     try { return await firebaseStore(); } catch (e) { console.error('Firebase-Start fehlgeschlagen → lokaler Modus', e); }
   }
   return localStore();
@@ -56,7 +56,7 @@ function localStore() {
   if (!uid) { uid = 'local-' + Math.random().toString(36).slice(2, 10); ls.set('cc_uid', uid); }
   let db = ls.get(KEY, {});
   const listeners = new Set();
-  const ch = 'BroadcastChannel' in window ? new BroadcastChannel('cc_local') : null;
+  const ch = 'BroadcastChannel' in window && !TOUR ? new BroadcastChannel('cc_local') : null;
 
   const parts = (p) => p.split('/').filter(Boolean);
   const getAt = (p) => parts(p).reduce((o, k) => (o == null ? undefined : o[k]), db) ?? null;
@@ -68,13 +68,13 @@ function localStore() {
   };
   const related = (a, b) => a === b || a.startsWith(b + '/') || b.startsWith(a + '/') || a === '' || b === '';
   const save = (changed) => {
-    try { localStorage.setItem(KEY, JSON.stringify(db)); } catch { /* */ }
+    ls.set(KEY, db);
     ch?.postMessage({ changed });
     notify(changed);
   };
   const notify = (changed) => listeners.forEach((l) => { if (related(l.path, changed)) l.fire(); });
   ch && (ch.onmessage = (e) => { db = ls.get(KEY, {}); notify(e.data.changed); });
-  window.addEventListener('storage', (e) => { if (e.key === KEY) { db = ls.get(KEY, {}); notify(''); } });
+  if (!TOUR) window.addEventListener('storage', (e) => { if (e.key === KEY) { db = ls.get(KEY, {}); notify(''); } });
 
   const sub = (path, cb, n) => {
     const l = {

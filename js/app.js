@@ -1,13 +1,14 @@
 // ---------------------------------------------------------------------------
 // Campus Commuters · app.js – UI, Routing, Zustand
 // ---------------------------------------------------------------------------
-import { clock, bus, $, $$, esc, hm, fmtChatTime, dayLabel, relMin, minutesUntil, initials, firstLetter, colorFor, ls, toast, throttle, INTENTS, PROGRAMS, zurichParts, haversineKm } from './util.js';
+import { clock, bus, $, $$, esc, hm, fmtChatTime, dayLabel, relMin, minutesUntil, initials, firstLetter, colorFor, ls, toast, throttle, TOUR, INTENTS, PROGRAMS, zurichParts, haversineKm } from './util.js';
 import * as sbb from './sbb.js';
 import { createStore } from './store.js';
 import { demoOnBoard, demoPassengers, DEMO_ROUTE_BASE } from './sim.js';
 import { createMap, bubblesHTML } from './map.js';
 import { THEORY, CHAPTERS } from './theory.js';
 import { SETTINGS } from './config.js';
+import { HOSTS, TOUR_NOW, seedTour, startTour, runTour } from './tour.js';
 
 // ------------------------------- Zustand ----------------------------------
 function parseTheoryFlag(qs) {
@@ -45,7 +46,7 @@ const S = {
   onlyPpl: false,
   sel: null, follow: null,
   j: null,              // Join-/Einsteige-Assistent
-  chats: {}, rsvp: {}, feed: [],
+  chats: {}, demoReplies: {}, rsvp: {}, feed: [],
   deps: { id: null, list: [], at: 0, loading: false },
   ref: new URLSearchParams(location.search).get('ref'),
 };
@@ -56,12 +57,16 @@ const me = () => {
   const m = S.members[uid];
   return m ? { ...m, role: roleOf(uid, m) } : null;
 };
+const nowTs = () => (TOUR ? clock.now() : Date.now());
+const memberCount = () => Object.values(S.members).filter(Boolean).length + (S.demo ? DEMO_ROUTE_BASE.members - (TOUR ? 1 : 0) : 0);
+const AUSBAU = '<span class="pill ausbau">Ausbau ab Sept. 2027</span>';
 const clean = (o) => JSON.parse(JSON.stringify(o));
 window.CC = S; // Debug in der Konsole
 
 // ------------------------------- Start ------------------------------------
 async function boot() {
   renderSplash('Verbinde …');
+  if (TOUR) { clock.scenario = { label: 'Beispielfahrt', virtStart: TOUR_NOW, realStart: Date.now(), speed: 1 }; seedTour(); }
   S.store = await createStore();
   $('#mode-badge').innerHTML = S.store.mode === 'firebase'
     ? '<span class="dot ok"></span>Live · alle Geräte synchron'
@@ -119,6 +124,7 @@ async function boot() {
   setInterval(() => refreshNetwork(), 15000);
   refreshNetwork(true);
   route();
+  if (TOUR) runTour();
 }
 
 // ------------------------- Live-Netz (SBB) --------------------------------
@@ -135,7 +141,7 @@ function ingestNetwork(list, at) {
 }
 
 async function refreshNetwork(force = false) {
-  if (S.netLoading) return;
+  if (S.netLoading || TOUR) return;
   const age = Date.now() - S.netAt;
   const isCockpit = S.route === 'cockpit';
   const shared = S.store?.mode === 'firebase' && clock.isLive;
@@ -180,7 +186,7 @@ function realOnTrain(k) {
   const out = [];
   for (const [uid, m] of Object.entries(S.members)) {
     if (!m?.board || m.board.k !== k || S.blocked.includes(uid)) continue;
-    out.push({ id: uid, name: m.name, intent: m.intent, program: m.program, sem: m.sem, wagon: m.board.wagon, boardName: m.board.from?.n, boardId: m.board.from?.id, role: roleOf(uid, m), me: uid === meId() });
+    out.push({ id: uid, name: m.name, intent: m.intent, program: m.program, sem: m.sem, wagon: m.board.wagon, free: !!m.board.free, joining: m.board.joining || null, boardName: m.board.from?.n, boardId: m.board.from?.id, role: roleOf(uid, m), me: uid === meId() });
   }
   return out;
 }
@@ -198,11 +204,10 @@ function recompute() {
   if (S.follow && mapCtl && S.route === 'cockpit') { const t = S.trains.get(S.follow); if (t && sbb.isActive(t, now) && Date.now() % 4000 < 1000) { const p = sbb.positionOf(t, now); mapCtl.map.panTo([p.lat, p.lon], { animate: true, duration: 1 }); } }
 }
 const pplOn = (k) => {
-  if (S.people.has(k)) return S.people.get(k);
-  // Zug noch nicht unterwegs → geplante Besetzung (wer hat sich schon angemeldet?)
-  const t = trainFor(k); if (!t) return [];
+  // Wer mitfährt oder unterwegs noch zusteigt. So ist der Zug auch dann nicht leer, wenn er schon vor Zürich HB losfuhr.
+  const t = trainFor(k); if (!t) return S.people.get(k) || [];
   if (sbb.trainEnd(t) < clock.now() - 30 * 60000) return [];
-  return [...realOnTrain(k), ...(S.demo ? demoPassengers(t) : [])];
+  return [...realOnTrain(k), ...(S.demo ? demoPassengers(t).filter((p) => { const o = sbb.positionOf(t, clock.now()); return o.state !== 'arrived' && !(o.idx >= p.x); }) : [])];
 };
 // Datenschutz: vor dem Einsteigen nur anonyme Absichts-Punkte + Anzahl (keine Initialen)
 function miniStack(list, withCount = true) {
@@ -289,7 +294,7 @@ function renderSplash(msg) {
 function tickLive() {
   const now = clock.now();
   $$('[data-rel]').forEach((el) => { el.textContent = relMin(+el.dataset.rel, now); });
-  $$('[data-clock]').forEach((el) => { el.textContent = hm(now) + (clock.isLive ? '' : ' ⏩'); });
+  $$('[data-clock]').forEach((el) => { el.textContent = hm(now) + (clock.isLive || TOUR ? '' : ' ⏩'); });
   $$('[data-prog]').forEach((el) => {
     const t = trainFor(el.dataset.prog); if (!t) return;
     const p = sbb.progressOf(t, now);
@@ -325,7 +330,7 @@ function peopleList(list, t) {
   return `<ul class="ppl">${vis.map((p) => {
     const bi = t ? t.s.findIndex((s) => s.id === p.boardId) : -1;
     const notYet = pos && bi > pos.idx + (pos.state === 'moving' ? 1 : 0) - 1 && bi > 0 && bi > pos.idx;
-    return `<li>${avatar(p)}<div class="grow"><b>${esc(p.name)}${p.me ? ' <span class="you">du</span>' : ''}${p.role === 'host' ? ' <span class="host">Host</span>' : ''}${p.demo ? ' ' + demoTag : ''}</b><small>${esc(INTENTS[p.intent].label)} · ${esc(p.course || p.program || '')}${p.sem ? ` · ${p.sem}. Sem.` : ''}</small></div><small class="r ${notYet ? 'green' : ''}">${notYet ? `steigt ${esc(p.boardName)} ein` : esc(p.boardName || '')}${p.wagon ? `<br>Wagen ${p.wagon}` : ''}</small></li>`;
+    return `<li>${avatar(p)}<div class="grow"><b>${esc(p.name)}${p.me ? ' <span class="you">du</span>' : ''}${p.role === 'host' ? ' <span class="host">Host</span>' : ''}${p.demo ? ' ' + demoTag : ''}</b>${p.free ? '<span class="seat">Platz frei</span>' : ''}${p.joining && p.joining === meId() ? '<span class="seat in">Kommt zu dir</span>' : ''}<small><span class="it it-${p.intent}">${esc(INTENTS[p.intent].label)}</span> · ${esc(p.course || p.program || '')}${p.sem ? ` · ${p.sem}. Sem.` : ''}</small></div><small class="r ${notYet ? 'green' : ''}">${notYet ? `steigt ${esc(p.boardName)} ein` : esc(p.boardName || '')}${p.wagon ? `<br>Wagen ${p.wagon}` : ''}</small></li>`;
   }).join('')}${anon ? `<li>${avatar({ intent: 'ride' })}<div class="grow"><b>${anon} Mitglied${anon > 1 ? 'er' : ''}</b><small>Nur mitfahren · nicht sichtbar</small></div></li>` : ''}</ul>`;
 }
 
@@ -340,7 +345,10 @@ function vJoin() {
   const back = j.step > (boarding ? 3 : 0) ? '<button class="back" data-act="j-back" aria-label="Zurück">‹</button>' : (boarding ? '<a class="back" href="#/heute">‹</a>' : '');
   let body = '';
   if (j.step === 0) {
-    const n = Object.keys(S.members).length;
+    const n = memberCount();
+    // Beim ersten Öffnen fährt der Zug ein. Die Ansicht wird laufend neu aufgebaut, darum läuft die Animation über einen negativen Versatz weiter.
+    if (S.introAt === undefined) { S.introAt = ls.get('cc_intro') ? null : Date.now(); ls.set('cc_intro', true); }
+    const el = S.introAt ? Date.now() - S.introAt : 9999;
     body = `<div class="hero">
       <div class="hero-bg"></div>
       <img src="assets/logo.svg" class="hero-logo" alt="Campus Commuters Logo">
@@ -349,7 +357,11 @@ function vJoin() {
       <p class="lead">Sieh, wer aus der HSG in deinem Zug sitzt – und ob die Person <b>reden</b>, <b>lernen</b> oder einfach <b>mitfahren</b> will.</p>
       <div class="hero-stats"><div><b>${n}</b><small>Mitglieder</small></div><div><b>${countActiveTrains()}</b><small>Züge mit HSG an Bord</small></div><div><b data-clock></b><small>${clock.isLive ? 'live' : 'Szenario'}</small></div></div>
       <button class="btn big" data-act="j-next">Jetzt einsteigen</button>
-      <a class="link" href="#/karte">Erst mal die Live-Karte ansehen →</a>
+      <button class="btn big line" data-act="tour">Rundgang mit den Hosts</button>
+      <a class="link" href="#/karte">Live-Karte ansehen →</a>
+      <button class="htrain" data-act="tour" aria-label="Rundgang mit ${HOSTS.map((h) => h.name).join(', ')} starten" style="--el:-${Math.min(el, 9999)}ms">
+        <span class="ht-body">${HOSTS.map((h, i) => `<span class="ht-win" style="--i:${i}"><img src="assets/hosts/${h.id}.webp" alt=""></span>`).join('')}<span class="ht-nose"></span></span><span class="ht-rail"></span>
+      </button>
       <p class="fine">Demo-Version zur schriftlichen Gruppenarbeit: Die HSG-Verifizierung (@student.unisg.ch) ist übersprungen.</p>
     </div>`;
   } else if (j.step === 1) {
@@ -417,7 +429,7 @@ async function loadDeps(station) {
   S.deps = { id: station.id, list: S.deps.id === station.id ? S.deps.list : [], loading: true, error: null };
   rerender();
   try {
-    const list = await sbb.departures(station.id, { limit: 24 });
+    const list = await sbb.departures(station.id, { limit: 90 });
     const now = clock.now();
     const upcoming = list.filter((t) => (stopOf(t, station.id).rd || 0) > now - 3 * 60000);
     S.deps.list = [
@@ -492,7 +504,7 @@ async function finishJoin(withTrain = true) {
   await S.store.set(`members/${meId()}`, rec);
   S.members[meId()] = rec;
   if (!existing) S.store.push('feed', { type: 'join', name: rec.name, intent: rec.intent, uid: meId(), ts: Date.now() });
-  if (board) S.store.push('feed', { type: 'board', name: rec.name, intent: rec.intent, uid: meId(), line: sbb.lineLabel(t), to: t.to, k: t.k, ts: Date.now() });
+  if (board) S.store.push('feed', { type: 'board', name: rec.intent === 'ride' ? 'Ein Mitglied' : rec.name, intent: rec.intent, uid: meId(), line: sbb.lineLabel(t), to: t.to, k: t.k, ts: Date.now() });
   S.j = null;
   confetti();
   toast(board ? `🚆 Eingestiegen in ${esc(sbb.lineLabel(t))} → ${esc(t.to)}` : '👋 Willkommen in der Community!', 'ok');
@@ -531,21 +543,23 @@ function vHeute() {
     const c = countIntents(p);
     const matchIntent = m.intent === 'ride' ? null : m.intent;
     const peers = matchIntent ? p.filter((x) => x.intent === matchIntent && !x.me && x.wagon) : [];
+    const seat = m.intent === 'ride' ? null : (p.find((x) => x.free && !x.me && x.wagon && x.intent === m.intent) || p.find((x) => x.free && !x.me && x.wagon && x.intent !== 'ride'));
+    const joined = m.board.joining ? p.find((x) => x.id === m.board.joining) : null;
     const mw = peers.length ? +Object.entries(peers.reduce((a, x) => ((a[x.wagon] = (a[x.wagon] || 0) + 1), a), {})).sort((a, b) => b[1] - a[1])[0][0] : null;
     const others = p.filter((x) => !x.me).length;
-    const sitBtn = mw && m.board.wagon !== mw;
-    aboard = `<section class="card">
+    aboard = `<section class="card" id="aboard">
       <div class="card-h"><h3>${p.length} Mitglied${p.length === 1 ? '' : 'er'} an Bord</h3>${mw ? `<small>${m.intent === 'learn' ? 'Lernende' : 'Zum Reden'} in Wagen ${mw}</small>` : ''}</div>
       <div class="chips">${c.learn ? chip('learn', c.learn) : ''}${c.talk ? chip('talk', c.talk) : ''}${c.ride ? chip('ride', c.ride) : ''}</div>
       ${peopleList(p, t)}
-      ${!others ? '<p class="muted small">Noch niemand sonst – du bist sichtbar für alle, die zusteigen. Teile den Link mit Mitpendelnden!</p>' : ''}
-      ${sitBtn ? `<button class="btn big" data-act="sit-learn" data-w="${mw}">Zum ${m.intent === 'learn' ? 'Lernen' : 'Reden'} dazusetzen · Wagen ${mw}</button>` : ''}
-      ${others && m.intent === 'talk' ? `<button class="btn big${sitBtn ? ' ghost' : ''}" data-act="focus-chat">👋 Hallo sagen</button>` : ''}
+      ${!others ? '<p class="muted small">Noch niemand sonst. ' + (m.intent === 'ride' ? 'Dein Name bleibt verborgen.' : 'Wer zusteigt, sieht dich.') + ' Teile den Link mit Mitpendelnden!</p>' : ''}
+      ${m.intent === 'ride' ? '<p class="muted small">🎧 Du fährst für dich. Andere sehen nur, dass ein Mitglied mitfährt.</p><button class="btn ghost big" data-act="open-up">Doch Gesellschaft? Auf «Reden» wechseln</button>' : `<div id="signals">
+        ${joined ? `<div class="joined"><span class="grow">✓ <b>Du kommst dazu:</b> ${esc(joined.name)}${joined.wagon ? ` · Wagen ${joined.wagon}` : ''}</span><button class="link inline" data-act="seat-cancel">Doch nicht</button></div>`
+          : seat ? `<button class="btn big" data-act="seat-join" data-id="${esc(seat.id)}">Komme dazu · ${esc(seat.name)}, Wagen ${seat.wagon}</button>` : ''}
+        <button class="btn big ghost" data-act="seat-free">${m.board.free ? '✓ Platz frei · Wagen ' + m.board.wagon + ' (beenden)' : 'Platz frei neben mir'}</button></div>`}
       ${th('bki')}${th('models')}${th('network')}${th('socialproof')}
     </section>
-    ${chatBox(`train-${t.k}`, `Zug-Chat · ${sbb.lineLabel(t)} → ${t.to}`, 'Nur für Mitglieder in diesem Zug · schliesst 30 Min. nach Ankunft', 'comm')}`;
+    ${m.intent === 'ride' ? '' : chatBox(`train-${t.k}`, `Zug-Chat · ${sbb.lineLabel(t)} → ${t.to}`, 'Nur für Mitglieder in diesem Zug · schliesst 30 Min. nach Ankunft', 'comm', t)}`;
   }
-  const ritualN = Object.keys(S.rsvp[SETTINGS.ritual.id] || {}).length + (S.demo ? DEMO_ROUTE_BASE.ritual : 0);
   const trig = nextCommuteTrigger(m);
   const home = m.home;
   if (home && (S.deps.id !== home.id || Date.now() - S.deps.at > 60000) && !S.deps.loading) setTimeout(() => loadDeps(home), 10);
@@ -554,7 +568,7 @@ function vHeute() {
     ${aboard}
     ${trig ? `<section class="card trigger"><div class="card-h"><h3>🔔 ${esc(trig.title)}</h3></div><p>${trig.text}</p>
       <div class="row"><button class="btn small" data-act="notify">Erinnerung 10 Min. vorher</button><a class="btn small ghost" href="#/strecke">Zur Strecke</a></div>${th('hooked')}</section>` : ''}
-    <a class="card ritual-mini" href="#/strecke"><span class="cal">📅</span><span class="grow"><b>Fester Lernzug · jeden Dienstag 07:07</b><small>Strecke ${esc(SETTINGS.pilotRoute.name)} · ${ritualN} Mitglieder</small></span><span>›</span></a>
+    <a class="card ritual-mini" href="#/strecke"><span class="cal">📅</span><span class="grow"><b>Fester Lernzug · Dienstag 07:07</b><small>Vorschau: Ausbau ab Sept. 2027</small></span><span>›</span></a>
     ${home ? `<section class="card"><div class="card-h"><h3>Nächste Abfahrten ab ${esc(home.n)}</h3>${S.deps.loading ? '<span class="spin"></span>' : ''}</div>
       <div class="list deps compact">${deps.map((d) => { const s = stopOf(d, home.id); const p = pplOn(d.k); return `<button class="li dep ${sbb.touchesStGallen(d) ? 'hsg' : ''}" data-act="quick-board" data-k="${esc(d.k)}"><span class="time"><b>${hm(s.d)}</b>${delayTag(s)}</span><span class="grow">${lineBadge(d)} ${esc(d.to)}<small>Gleis ${esc(s.pl || '–')} · <span data-rel="${s.rd || s.d}"></span></small></span><span class="mini-ppl">${miniStack(p, false)}</span></button>`; }).join('') || '<p class="muted small">Lade …</p>'}</div></section>` : ''}
     ${gamCard(m, true)}
@@ -566,14 +580,9 @@ function stopFrac(t, i) {
   return total ? cum[i] / total : 0;
 }
 function nextCommuteTrigger(m) {
-  const now = clock.now(); const z = zurichParts(now);
   const days = m.days || [];
-  const routeN = Object.values(S.members).filter((x) => x && x !== m).length + (S.demo ? DEMO_ROUTE_BASE.members : 0);
-  if (z.wd === 1 || z.wd === 2) {
-    const ritualN = Object.keys(S.rsvp[SETTINGS.ritual.id] || {}).length + (S.demo ? DEMO_ROUTE_BASE.ritual : 0);
-    return { title: z.wd === 1 ? 'Morgen ist Lernzug' : 'Heute ist Lernzug', text: `Dienstag 07:07 ab Zürich HB · Wagen 7 · <b>${ritualN} dabei</b>. Host: ${esc(SETTINGS.ritual.host)}.` };
-  }
-  if (days.length) return { title: 'Deine nächste Fahrt', text: `Hin ${esc(m.times?.hin || '')} · zurück ${esc(m.times?.zur || '')} – <b>${routeN} Pendelnde</b> auf deiner Strecke. Wer fährt mit dir?` };
+  const routeN = memberCount() - 1;
+  if (days.length) return { title: 'Deine nächste Fahrt', text: `Hin ${esc(m.times?.hin || '')} · zurück ${esc(m.times?.zur || '')} – <b>${routeN} weitere Pendelnde</b> auf deiner Strecke. Wer fährt mit dir?` };
   return null;
 }
 
@@ -639,19 +648,40 @@ function hiddenReasonFor(ch, msgId) {
   const hit = allReports().find((r) => r.ch === ch && r.msg === msgId && r.hidden);
   return hit ? (hit.reason || 'Netiquette') : null;
 }
-function chatBox(ch, title, sub, theoryId) {
+/** Beispielnachrichten: nur in der Anzeige, als «Demo» markiert, nie in der Datenbank */
+function demoMsgs(ch, t) {
+  if (!S.demo) return [];
+  const now = nowTs();
+  if (t) {
+    const [a, b] = demoPassengers(t).filter((p) => p.intent !== 'ride');
+    if (!a || !b) return [];
+    const t0 = Math.min(sbb.stopTimes(t.s[a.b]).dep, clock.now()) - (clock.isLive || TOUR ? 0 : clock.now() - now);
+    return [
+      { id: 'd1', uid: a.id, name: a.name, host: a.role === 'host', text: `Wagen ${a.wagon}, neben mir ist noch Platz.`, ts: t0 - 4 * 60000, demo: true },
+      { id: 'd2', uid: b.id, name: b.name, text: 'Steige gleich ein. Bis nachher!', ts: t0 - 2 * 60000, demo: true },
+      ...(S.demoReplies[ch] || []),
+    ];
+  }
+  const z = zurichParts(now); const y = now - (z.h * 60 + z.m) * 60000 - 6 * 3600e3; // gestern, 18 Uhr
+  return [
+    { id: 'd1', uid: 'demo-mara', name: 'Mara K.', host: true, text: `Stammtisch: ${SETTINGS.stammtisch.when}, Gleis 3. Wer kommt?`, ts: y + 12 * 60000, demo: true },
+    { id: 'd2', uid: 'demo-lea', name: 'Lea S.', text: 'Ich! Bringe Noah mit.', ts: y + 21 * 60000, demo: true },
+    { id: 'd3', uid: 'demo-jonas', name: 'Jonas S.', text: 'Tipp: Ab Winterthur wird es voll. Schreibt im Zug-Chat, wo ihr sitzt.', ts: y + 74 * 60000, demo: true },
+  ];
+}
+function chatBox(ch, title, sub, theoryId, t = null) {
   ensureChat(ch);
-  const msgs = (S.chats[ch] || []).filter((x) => !S.blocked.includes(x.uid));
+  const msgs = [...(S.chats[ch] || []), ...demoMsgs(ch, t)].sort((a, b) => a.ts - b.ts).filter((x) => !S.blocked.includes(x.uid));
   const inputId = `chat-in-${ch.replace(/[^a-z0-9]/gi, '').slice(0, 30)}`;
   return `<section class="card chat" id="chat-${esc(ch)}">
     <div class="card-h"><h3>${esc(title)}</h3></div>${sub ? `<p class="muted small">${esc(sub)}</p>` : ''}
     <div class="msgs" data-keep-scroll="${esc(ch)}">${msgs.map((x) => {
       const hid = hiddenReasonFor(ch, x.id);
-      const timeStr = ch.startsWith('train') ? hm(x.ts) : fmtChatTime(x.ts);
+      const timeStr = ch.startsWith('train') ? hm(x.ts) : fmtChatTime(x.ts, nowTs());
       if (hid) {
         return `<div class="msg moderated"><div><small>Moderation · ${esc(timeStr)}</small><p class="muted small">Beitrag ausgeblendet (Grund: ${esc(hid)})</p></div></div>`;
       }
-      return `<div class="msg ${x.uid === meId() ? 'mine' : ''}">${x.uid === meId() ? '' : `<span class="av sm" style="--c:${colorFor(x.name)}">${esc(initials(x.name))}</span>`}<div><small>${esc(x.name)}${x.host ? ' · Host' : ''} · ${esc(timeStr)}</small><p>${esc(x.text)}</p></div>${x.uid !== meId() ? `<button class="flag" data-act="report" data-ch="${esc(ch)}" data-id="${esc(x.id)}" data-uid="${esc(x.uid)}" title="Melden / blockieren">⚑</button>` : ''}</div>`;
+      return `<div class="msg ${x.uid === meId() ? 'mine' : ''}">${x.uid === meId() ? '' : `<span class="av sm" style="--c:${colorFor(x.name)}">${esc(initials(x.name))}</span>`}<div><small>${esc(x.name)}${x.host ? ' · Host' : ''} · ${esc(timeStr)}${x.demo ? ' ' + demoTag : ''}</small><p>${esc(x.text)}</p></div>${x.uid !== meId() ? `<button class="flag" data-act="report" data-ch="${esc(ch)}" data-id="${esc(x.id)}" data-uid="${esc(x.uid)}" title="Melden / blockieren">⚑</button>` : ''}</div>`;
     }).join('') || '<p class="muted small empty">Noch keine Nachrichten. Sag Hoi! 👋</p>'}</div>
     <form class="chat-in" data-act="send" data-ch="${esc(ch)}"><input id="${inputId}" maxlength="500" placeholder="Nachricht an ${ch.startsWith('train') ? 'den Zug' : 'die Strecke'} …" autocomplete="off"><button class="send" aria-label="Senden">›</button></form>
     ${theoryId ? th(theoryId) : ''}${th('ai')}
@@ -661,8 +691,11 @@ async function sendChat(ch, input) {
   const text = input.value.trim();
   if (!text || !me()) return;
   input.value = '';
+  postChat(ch, text);
+}
+function postChat(ch, text) {
   const m = me();
-  S.store.push(`chat/${ch}`, clean({ uid: meId(), name: m.name, text: text.slice(0, 500), ts: Date.now(), host: m.role === 'host' || undefined }));
+  S.store.push(`chat/${ch}`, clean({ uid: meId(), name: m.name, text: text.slice(0, 500), ts: nowTs(), host: m.role === 'host' || undefined }));
   const st = { ...(m.stats || {}) }; st.msgs = (st.msgs || 0) + 1;
   S.store.update(`members/${meId()}`, { stats: st });
   if (ch.startsWith('route')) S.store.push('feed', { type: 'msg', name: m.name, uid: meId(), ts: Date.now() });
@@ -672,21 +705,24 @@ async function sendChat(ch, input) {
 function countActiveTrains() { return [...S.people.values()].filter((l) => l.length).length; }
 function vKarte() {
   const ppl = [...S.people.values()].reduce((a, l) => a + l.length, 0);
-  return `<div class="map-ui">
+  return `<div class="map-ui${me() ? '' : ' map-guest'}">
     <div class="map-top">
+      <div class="glass stat map-exp"><b>Vorschau</b><small>Ausbau ab Sept. 2027</small></div>
       <div class="glass stat"><b data-clock></b><small>${clock.isLive ? 'Live' : esc(clock.scenario.label)}</small></div>
       <div class="glass stat"><b>${countActiveTrains()}</b><small>Züge mit Mitgliedern</small></div>
       <div class="glass stat"><b>${ppl}</b><small>an Bord</small></div>
       <div id="map-status" class="glass status">${mapStatusHTML()}</div>
     </div>
+    <div class="map-bot">
     <div class="map-tools">
-      <button class="glass tool ${S.onlyPpl ? 'on' : ''}" data-act="only-ppl" title="Nur Züge mit Mitgliedern">👥</button>
-      <button class="glass tool ${S.demo ? 'on' : ''}" data-act="toggle-demo" title="Demo-Pendler ein/aus">🧪</button>
-      ${me()?.board ? '<button class="glass tool" data-act="show-mine" title="Mein Zug">📍</button>' : ''}
-      <button class="glass tool" data-act="fit-home" title="Pilotstrecke ZH–SG">🎯</button>
-      <button class="glass tool" data-act="fit-ch" title="Ganze Schweiz">🇨🇭</button>
+      <button class="glass tool ${S.onlyPpl ? 'on' : ''}" data-act="only-ppl" title="Nur Züge mit Mitgliedern zeigen" aria-pressed="${!!S.onlyPpl}">👥<small>Nur Mitglieder</small></button>
+      <button class="glass tool ${S.demo ? 'on' : ''}" data-act="toggle-demo" title="Erfundene Demo-Pendler ein- oder ausblenden" aria-pressed="${!!S.demo}">🧪<small>Demo-Pendler</small></button>
+      ${me()?.board ? '<button class="glass tool" data-act="show-mine" title="Zu meinem Zug springen">📍<small>Mein Zug</small></button>' : ''}
+      <button class="glass tool" data-act="fit-home" title="Pilotstrecke Zürich – St. Gallen zeigen">🎯<small>Zürich–<br>St. Gallen</small></button>
+      <button class="glass tool" data-act="fit-ch" title="Ganze Schweiz zeigen">🇨🇭<small>Ganze Schweiz</small></button>
     </div>
-    <div class="legend glass"><span><i class="lg lg-long"></i>Fernverkehr</span><span><i class="lg lg-reg"></i>Regional/S-Bahn</span><span><i class="lg lg-learn"></i>lernen</span><span><i class="lg lg-talk"></i>reden</span><span><i class="lg lg-ride"></i>mitfahren</span>${S.demo ? '<span class="demo-tag">Demo-Pendler an</span>' : ''}</div>
+    <div class="legend glass"><span><i class="lg lg-long"></i>Fernverkehr</span><span><i class="lg lg-reg"></i>S-Bahn</span><span><i class="lg lg-learn"></i>lernen</span><span><i class="lg lg-talk"></i>reden</span><span><i class="lg lg-ride"></i>mitfahren</span><span class="lg-demo"><b class="demo-tag${S.demo ? '' : ' off'}">Demo-Pendler ${S.demo ? 'an' : 'aus'}</b></span></div>
+    </div>
     ${!me() ? '<a class="btn big map-cta" href="#/join">Jetzt beitreten</a>' : ''}
   </div>`;
 }
@@ -728,7 +764,7 @@ const WAITLIST_ROUTES = [
 ];
 function vStrecke() {
   const real = Object.values(S.members).filter(Boolean);
-  const members = real.length + (S.demo ? DEMO_ROUTE_BASE.members : 0);
+  const members = memberCount();
   const hosts = Object.entries(S.members).filter(([u, m]) => m && roleOf(u, m) === 'host').length + (S.demo ? DEMO_ROUTE_BASE.hosts : 0);
   const ritual = S.rsvp[SETTINGS.ritual.id] || {};
   const ritualN = Object.keys(ritual).length + (S.demo ? DEMO_ROUTE_BASE.ritual : 0);
@@ -742,31 +778,31 @@ function vStrecke() {
   const goal = SETTINGS.criticalMassGoal;
   const pct = Math.min(100, Math.round((members / goal) * 100));
   return `<header class="route-h"><small>STRECKENGRUPPE · PILOT</small><h1>${esc(SETTINGS.pilotRoute.name)}</h1>
-    <div class="route-stats"><span><b>${members}</b> Mitglieder</span><span><b>${ritualN}</b> im Lernzug</span><span><b>${hosts}</b> Hosts</span><span><b>${moving}</b> jetzt unterwegs</span></div></header>
+    <div class="route-stats"><span><b>${members}</b> Mitglieder</span><span><b>${hosts}</b> Hosts</span><span><b>${moving}</b> jetzt unterwegs</span></div></header>
   <div class="pad">
     <section class="card cm"><div class="card-h"><h3>Kritische Masse</h3><small>${members} / ${goal} Mitglieder</small></div>
       <div class="meter"><span style="width:${pct}%"></span><i style="left:100%"></i></div>
       <p class="muted small">${pct >= 100 ? 'Ziel erreicht – die Strecke trägt sich selbst. Zeit für die nächste Strecke!' : `Noch ${goal - members} bis zur Zielgrösse (ca. 30 % regelmässig aktiv nach 70-20-10). Jede Person mehr macht jede Fahrt wertvoller.`}</p>
       <button class="btn small ghost" data-act="invite">🌉 Mitpendelnde einladen</button>${th('criticalmass')}${th('viral')}${th('marketing')}${th('influencer')}</section>
     <section class="card">
-      <div class="card-h"><h3>Weitere HSG-Achsen · Phase 2</h3><small>Warteliste</small></div>
+      <div class="card-h"><h3>Warteliste für weitere Strecken</h3>${AUSBAU}</div>
       <p class="muted small">Neue Strecken starten erst ab 25 Interessierten (lokale kritische Masse).</p>
       <div class="wl">${WAITLIST_ROUTES.map((r) => {
         const on = S.waitlist.includes(r.id);
         const n = r.base + (on ? 1 : 0);
         return `<div class="wl-item">
-          <div class="grow"><b><span class="line line-reg">${esc(r.line)}</span> ${esc(r.name)}</b>
+          <div class="grow"><b><span class="line ${/^(VAE|IC|IR)\b/.test(r.line) ? 'line-long' : 'line-reg'}">${esc(r.line)}</span> ${esc(r.name)}</b>
           <div class="meter wl-m"><span style="width:${Math.min(100, Math.round((n / r.goal) * 100))}%"></span></div>
           <small class="muted">${n} / ${r.goal} für Streckenstart</small></div>
           <button class="btn small ${on ? '' : 'ghost'}" data-act="waitlist" data-id="${r.id}">${on ? '✓ Vorgemerkt' : 'Vormerken'}</button>
         </div>`;
       }).join('')}</div>${th('ikea')}
     </section>
-    <section class="card ritual"><div class="card-h"><small class="eyebrow">RITUAL</small><span class="pill">jede Woche</span></div>
+    <section class="card ritual"><div class="card-h"><small class="eyebrow">RITUAL · JEDE WOCHE</small>${AUSBAU}</div>
       <h3>${esc(SETTINGS.ritual.title)}</h3><p class="muted small">Host: ${esc(SETTINGS.ritual.host)} · ${esc(SETTINGS.ritual.note)}</p>
-      <div class="stack">${['Mara K.', 'Lea S.', 'Noah M.', ...Object.keys(ritual).map((u) => S.members[u]?.name || '?')].slice(0, 6).map((n) => `<span class="av sm" style="--c:${colorFor(n)}">${esc(initials(n))}</span>`).join('')}<small>${inRitual ? 'Du und ' + (ritualN - 1) : ritualN} dabei</small></div>
+      <div class="stack">${['Mara K.', 'Lea S.', ...Object.keys(ritual).map((u) => S.members[u]?.name || '?')].slice(0, 6).map((n) => `<span class="av sm" style="--c:${colorFor(n)}">${esc(initials(n))}</span>`).join('')}<small>${inRitual ? 'Du und ' + (ritualN - 1) : ritualN} dabei</small></div>
       <button class="btn ${inRitual ? 'ghost' : ''}" data-act="ritual">${inRitual ? '✓ Ich bin dabei' : 'Beim Lernzug mitmachen'}</button>${th('coldstart')}${th('soc')}</section>
-    <section class="card"><small class="eyebrow">NÄCHSTER STAMMTISCH</small><h3>${esc(SETTINGS.stammtisch.when)} · ${esc(SETTINGS.stammtisch.where)}</h3>
+    <section class="card" id="stammtisch"><small class="eyebrow">NÄCHSTER STAMMTISCH</small><h3>${esc(SETTINGS.stammtisch.when)} · ${esc(SETTINGS.stammtisch.where)}</h3>
       <p class="muted small">${esc(SETTINGS.stammtisch.note)}</p>
       <div class="row"><button class="btn ${my === 'yes' ? '' : 'ghost'}" data-act="rsvp" data-v="yes">${my === 'yes' ? '✓ ' : ''}Ich komme</button><button class="btn ${my === 'maybe' ? '' : 'ghost'}" data-act="rsvp" data-v="maybe">Vielleicht</button></div>
       <p class="muted small">${yes} kommen · ${maybe} vielleicht</p>${th('network')}</section>
@@ -785,19 +821,25 @@ function vProfil() {
       <div class="kv"><span>Heimatbahnhof</span><b>${esc(m.home?.n || '–')}</b></div>
       <p class="muted small">MEINE TAGE</p>
       <div class="days">${['Mo', 'Di', 'Mi', 'Do', 'Fr'].map((x, i) => `<button class="day ${d.includes(i + 1) ? 'on' : ''}" data-act="day" data-v="${i + 1}">${x}</button>`).join('')}</div>
-      <div class="row2"><label class="fld"><span>Hin</span><input id="p-hin" type="time" value="${esc(m.times?.hin || '07:07')}"></label><label class="fld"><span>Zurück</span><input id="p-zur" type="time" value="${esc(m.times?.zur || '16:53')}"></label></div>
+      <div class="row2 even"><label class="fld"><span>Hin</span><input id="p-hin" type="time" value="${esc(m.times?.hin || '07:07')}"></label><label class="fld"><span>Zurück</span><input id="p-zur" type="time" value="${esc(m.times?.zur || '16:53')}"></label></div>
       <p class="muted small">MEINE ABSICHT IM ZUG</p>
-      <div class="intents">${Object.entries(INTENTS).map(([k, v]) => `<button class="intent ${m.intent === k ? 'on' : ''}" data-act="p-intent" data-v="${k}"><span class="ic">${v.icon}</span><span><b>${v.label}</b><small>${v.desc}</small></span><i class="radio"></i></button>`).join('')}</div>
+      <div class="intents" id="p-absicht">${Object.entries(INTENTS).map(([k, v]) => `<button class="intent ${m.intent === k ? 'on' : ''}" data-act="p-intent" data-v="${k}"><span class="ic">${v.icon}</span><span><b>${v.label}</b><small>${v.desc}</small></span><i class="radio"></i></button>`).join('')}</div>
       <button class="btn" data-act="p-save">Speichern</button>${th('socialgraph')}
     </section>
     ${gamCard(m, false)}
+    <section class="card cp-card"><h3>🧭 Host-Cockpit</h3>
+      <p class="muted">Der Arbeitsplatz für Streckenhosts und Kernteam. Sie sehen hier auf einen Blick, wie es der Community geht und wer Unterstützung braucht.</p>
+      <ul><li><b>Begrüssen:</b> neue Mitglieder innert 24 Stunden</li><li><b>Meldungen prüfen:</b> gemeldete Nachrichten ansehen und entscheiden</li><li><b>Hosts ernennen:</b> aktive Mitglieder zu Hosts machen</li><li><b>Überblick:</b> Live-Karte, Kennzahlen und Aktivitäten</li></ul>
+      <a class="btn big ghost" href="#/cockpit">Host-Cockpit öffnen</a>
+      <p class="muted small">Im Mock-up für alle offen, damit man es ansehen kann. Im Pilot haben nur Hosts und Kernteam Zugang.</p>
+    </section>
     <section class="card"><h3>Einstellungen</h3>
       ${toggleRow('toggle-theory', S.theory, 'Theorie-Ebene «Warum so?»', 'Zeigt bei jeder Funktion das Kurskonzept dahinter')}
       ${toggleRow('toggle-demo', S.demo, 'Demo-Pendler anzeigen', 'Simulierte, klar markierte Personen auf echten Zügen')}
       ${toggleRow('toggle-gam', S.gam && m.gam !== false, 'Gamification', 'Streaks & Badges – jederzeit abschaltbar')}
-      <div class="row wrap"><a class="btn small ghost" href="#/theorie">🎓 Alle Konzepte</a><a class="btn small ghost" href="#/cockpit">🧭 Host-Cockpit</a><button class="btn small ghost" data-act="scenario">${clock.isLive ? '⏩ Szenario «Lea, Di 07:07»' : '⏹ Szenario beenden'}</button><button class="btn small ghost" data-act="invite">🌉 Einladen</button></div>
+      <div class="row wrap"><button class="btn small ghost" data-act="tour">👋 Rundgang</button><a class="btn small ghost" href="#/theorie">🎓 Alle Konzepte</a><button class="btn small ghost" data-act="scenario">${clock.isLive ? '⏩ Szenario «Lea, Di 07:07»' : '⏹ Szenario beenden'}</button><button class="btn small ghost" data-act="invite">🌉 Einladen</button></div>
     </section>
-    <section class="card"><h3>Datenschutz</h3><p class="muted small">Gespeichert: Vorname, Initiale, Studiengang, Semester, Absicht, Heimatbahnhof, aktueller Zug & Wagen. <b>Nicht</b> gespeichert: GPS-Position, Kontakte, Telefonnummer. Auf der Karte erscheinen fremde Züge nur als Anzahl – Namen erst, wenn du im selben Zug sitzt. Speicherort: ${S.store.mode === 'firebase' ? 'Firebase (EU-Rechenzentrum)' : 'nur dieses Gerät'}.</p>
+    <section class="card"><h3>Datenschutz</h3><p class="muted small">Gespeichert: Vorname, Initiale, Studiengang, Semester, Absicht, Heimatbahnhof, aktueller Zug & Wagen, deine Chatnachrichten. <b>Nicht</b> gespeichert: GPS-Position, Kontakte, Telefonnummer. Auf der Karte erscheinen fremde Züge nur als Anzahl – Namen erst, wenn du im selben Zug sitzt. Speicherort: ${S.store.mode === 'firebase' ? 'Firebase (EU-Rechenzentrum)' : 'nur dieses Gerät'}.</p>
       <button class="btn small danger" data-act="delete-me">Mein Konto & alle Daten löschen</button>${th('governance')}</section>
     <p class="foot">Campus Commuters · Gruppe 8 · Community Management HS26 · <span id="mode-badge2">${S.store.mode === 'firebase' ? 'Live-Backend' : 'Lokaler Modus'}</span></p>
   </div>`;
@@ -909,7 +951,7 @@ function vCockpit() {
         <div class="c-mod">
           <div class="c-sec-h"><small>GOVERNANCE · MELDUNGEN (${openReps.length} OFFEN)</small><span class="c-ai-tag" title="Erst ab Ausbau Stufe 2 geplant">KI ab Stufe 2</span></div>
           ${openReps.map((r) => `<div class="c-row">
-            <span class="grow"><b>${esc(r.reason)}</b>${r.author ? ` · ${esc(r.author)}` : ''}<small>${esc(r.chLabel || (r.ch?.startsWith('train') ? 'Zug-Chat' : 'Streckengruppe'))} · ${esc(fmtChatTime(r.ts))}${r.text ? ` · «${esc(r.text.slice(0, 48))}${r.text.length > 48 ? '…' : ''}»` : ''}</small></span>
+            <span class="grow"><b>${esc(r.reason)}</b>${r.author ? ` · ${esc(r.author)}` : ''}${r.demo ? ' ' + demoTag : ''}<small>${esc(r.chLabel || (r.ch?.startsWith('train') ? 'Zug-Chat' : 'Streckengruppe'))} · ${esc(fmtChatTime(r.ts))}${r.text ? ` · «${esc(r.text.slice(0, 48))}${r.text.length > 48 ? '…' : ''}»` : ''}</small></span>
             <button class="c-pill warn" data-act="c-review" data-id="${esc(r.id)}">Prüfen</button>
           </div>`).join('')}
           ${doneReps.slice(0, 2).map((r) => `<div class="c-row"><small class="c-ok">✓ ${esc(r.reason)} · ${esc(r.status)}</small></div>`).join('')}
@@ -978,7 +1020,7 @@ function renderFeed() {
   const top = el.scrollTop;
   const txt = (f) => ({
     join: `👋 <b>${esc(f.name)}</b> ist beigetreten`,
-    board: `🚆 <b>${esc(f.name)}</b> sitzt in ${esc(f.line)} → ${esc(f.to)}`,
+    board: `🚆 <b>${esc(f.intent === 'ride' ? 'Ein Mitglied' : f.name)}</b> ${f.intent === 'ride' ? 'fährt mit' : 'sitzt'} in ${esc(f.line)} → ${esc(f.to)}`,
     rsvp: `☕ <b>${esc(f.name)}</b> kommt zum Stammtisch`,
     msg: `💬 <b>${esc(f.name)}</b> schreibt im Streckenchat`,
     ritual: `📅 <b>${esc(f.name)}</b> macht beim Lernzug mit`,
@@ -990,6 +1032,7 @@ function renderFeed() {
   el.scrollTop = top;
 }
 function announce(m) {
+  if (m.intent === 'ride') m = { ...m, name: 'Ein Mitglied', board: null, program: '' };
   let pop = $('#b-pop');
   if (!pop) { pop = document.createElement('div'); pop.id = 'b-pop'; pop.className = 'b-pop'; document.body.appendChild(pop); }
   while (pop.children.length >= 3) pop.firstChild.remove();
@@ -1114,10 +1157,28 @@ async function onClick(e) {
     }
     case 'close-sheet': closeSheet(); break;
     case 'alight': await S.store.update(`members/${meId()}`, { board: null }); toast('Ausgestiegen – bis zur nächsten Fahrt!'); break;
-    case 'sit-learn': {
-      const b = { ...me().board, wagon: +el.dataset.w };
-      await S.store.update(`members/${meId()}`, { board: b });
-      toast(`Wagen ${el.dataset.w} – die anderen sehen jetzt, dass du dazukommst ${me().intent === 'learn' ? '📖' : '💬'}`, 'ok'); break;
+    case 'tour': if (!TOUR) startTour(); break;
+    case 'open-up': await S.store.update(`members/${meId()}`, { intent: 'talk' }); toast('Absicht: Reden. Andere im Zug sehen dich jetzt.', 'ok'); break;
+    case 'seat-join': {
+      const m = me(); const t = trainFor(m.board.k); const p = pplOn(m.board.k).find((x) => x.id === el.dataset.id);
+      if (!p) { toast('Dieser Platz ist nicht mehr frei'); break; }
+      const ch = `train-${t.k}`;
+      await S.store.update(`members/${meId()}`, { board: clean({ ...m.board, wagon: p.wagon, joining: p.id, free: null }) });
+      postChat(ch, `Komme dazu, ${p.name.split(' ')[0]}!`);
+      if (p.demo) setTimeout(() => { S.demoReplies[ch] = [{ id: 'dr', uid: p.id, name: p.name, host: p.role === 'host', text: 'Super, ich halte dir den Platz frei.', ts: nowTs() + 1, demo: true }]; render(false); }, 1500);
+      toast(`${esc(p.name)} weiss jetzt, dass du kommst · Wagen ${p.wagon}`, 'ok'); break;
+    }
+    case 'seat-cancel': await S.store.update(`members/${meId()}`, { board: clean({ ...me().board, joining: null }) }); break;
+    case 'seat-free':
+    case 'seat-wagon': {
+      const b = me().board; const w = el.dataset.v ? +el.dataset.v : b.wagon;
+      if (!b.free && !w) {
+        sheet(`<div class="sheet-h"><h3>In welchem Wagen sitzt du?</h3><button class="x" data-act="close-sheet">×</button></div><div class="wagons">${Array.from({ length: 12 }, (_, i) => `<button class="wg" data-act="seat-wagon" data-v="${i + 1}">${i + 1}</button>`).join('')}</div>`);
+        break;
+      }
+      closeSheet();
+      await S.store.update(`members/${meId()}`, { board: clean({ ...b, wagon: w, free: !b.free, joining: null }) });
+      toast(b.free ? 'Signal beendet' : `Andere sehen jetzt: Platz frei in Wagen ${w}`, 'ok'); break;
     }
     case 'focus-chat': $('.chat-in input')?.focus(); break;
     case 'quick-board': {
@@ -1170,7 +1231,7 @@ async function onClick(e) {
     }
     case 'report-send': {
       const ch = el.dataset.ch; const msgId = el.dataset.id;
-      const msgObj = (S.chats[ch] || []).find((x) => x.id === msgId);
+      const msgObj = [...(S.chats[ch] || []), ...demoMsgs(ch, trainFor(ch.replace('train-', '')))].find((x) => x.id === msgId);
       const chLabel = ch.startsWith('train') ? 'Zug-Chat' : `Streckengruppe ${SETTINGS.pilotRoute.name}`;
       const rec = clean({
         ch, chLabel, msg: msgId,
@@ -1182,11 +1243,13 @@ async function onClick(e) {
         byName: me()?.name || 'Mitglied',
         status: 'open',
         ts: Date.now(),
+        demo: msgObj?.demo || undefined,
       });
-      const id = S.store.push('reports', rec);
+      // Demo-Nachrichten: Meldung bleibt auf diesem Gerät, nichts geht in die Datenbank
+      const id = rec.demo ? null : S.store.push('reports', rec);
       S.localReports = [{ id: id || `loc-${Date.now()}`, ...rec }, ...S.localReports].slice(0, 30);
       ls.set('cc_local_reports', S.localReports);
-      S.store.push('feed', { type: 'report', name: me()?.name || 'Mitglied', reason: el.dataset.r, uid: meId(), ts: Date.now() });
+      if (!rec.demo) S.store.push('feed', { type: 'report', name: me()?.name || 'Mitglied', reason: el.dataset.r, uid: meId(), ts: Date.now() });
       closeSheet(); toast('Danke – Meldung ist im Host-Cockpit eingegangen'); break;
     }
     case 'block': S.blocked = [...new Set([...S.blocked, el.dataset.uid])]; ls.set('cc_blocked', S.blocked); closeSheet(); recompute(); render(true); toast('Blockiert – du siehst diese Person nicht mehr'); break;
@@ -1197,7 +1260,7 @@ async function onClick(e) {
       if (perm !== 'granted') { toast('Benachrichtigungen nicht erlaubt'); break; }
       const dep = t ? sbb.stopTimes(stopOf(t, m.board.from.id)).dep : null;
       const wait = dep ? dep - clock.now() - 10 * 60000 : 4000;
-      setTimeout(() => new Notification('Campus Commuters', { body: t ? `In 10 Min: ${sbb.lineLabel(t)} → ${t.to}. ${pplOn(k).length} Mitglieder an Bord.` : 'Lernzug Dienstag 07:07 · Wagen 7 – bist du dabei?', icon: 'assets/icon-192.png' }), Math.max(3000, wait));
+      setTimeout(() => new Notification('Campus Commuters', { body: t ? `In 10 Min: ${sbb.lineLabel(t)} → ${t.to}. ${pplOn(k).length} Mitglieder an Bord.` : `Stammtisch: ${SETTINGS.stammtisch.when}, ${SETTINGS.stammtisch.where}`, icon: 'assets/icon-192.png' }), Math.max(3000, wait));
       toast(dep && wait > 4000 ? `🔔 Erinnerung kommt ${relMin(dep - 10 * 60000)}` : '🔔 Test-Erinnerung in 3 Sekunden'); break;
     }
     case 'invite': {
@@ -1211,7 +1274,7 @@ async function onClick(e) {
       const d = new Set(me().days || []); const v = +el.dataset.v; d.has(v) ? d.delete(v) : d.add(v);
       await S.store.update(`members/${meId()}`, { days: [...d].sort() }); break;
     }
-    case 'p-intent': await S.store.update(`members/${meId()}`, { intent: el.dataset.v }); toast(`Absicht: ${INTENTS[el.dataset.v].label}`); break;
+    case 'p-intent': await S.store.update(`members/${meId()}`, clean({ intent: el.dataset.v, ...(el.dataset.v === 'ride' && me().board ? { board: { ...me().board, free: null, joining: null } } : {}) })); toast(`Absicht: ${INTENTS[el.dataset.v].label}`); break;
     case 'p-save': await S.store.update(`members/${meId()}`, { times: { hin: $('#p-hin').value, zur: $('#p-zur').value } }); toast('Gespeichert ✓', 'ok'); break;
     case 'c-host': {
       const uid = el.dataset.uid; const name = el.dataset.name; const isDemo = el.dataset.demo === '1';
@@ -1277,7 +1340,7 @@ async function onClick(e) {
           if (orig) S.localReports = [{ ...orig, ...patch }, ...S.localReports];
         }
         ls.set('cc_local_reports', S.localReports);
-        S.store.update(`reports/${rid}`, patch).catch(() => { /* lokale Spiegelung greift */ });
+        if (!S.localReports.find((r) => r.id === rid)?.demo) S.store.update(`reports/${rid}`, patch).catch(() => { /* lokale Spiegelung greift */ });
       }
       closeSheet(); toast(`✓ ${esc(step)} (mit Begründung)`, 'ok'); render(true); break;
     }
@@ -1285,14 +1348,25 @@ async function onClick(e) {
     case 'c-scenario': startScenario(); render(true); break;
     case 'c-fit-pilot': S.follow = null; fitPilotBeamer(); break;
     case 'c-fit-ch': S.follow = null; fitChBeamer(); break;
-    case 'delete-me':
+    case 'delete-me': {
       if (!confirm('Konto und alle deine Daten wirklich löschen?')) break;
+      const left = await removeOwnPosts();
       await S.store.remove(`members/${meId()}`);
       for (const ev of Object.keys(S.rsvp)) S.store.remove(`rsvp/${ev}/${meId()}`);
       ['cc_gam', 'cc_blocked', 'cc_waitlist', 'cc_greeted', 'cc_host_ovr'].forEach(ls.del);
-      toast('Gelöscht. Danke fürs Mitfahren!'); S.j = null; location.hash = '#/join'; break;
+      toast(left ? `Konto gelöscht. ${left} Beiträge konnten nicht entfernt werden, bitte melde dich beim Kernteam.` : 'Alles gelöscht. Danke fürs Mitfahren!'); S.j = null; location.hash = '#/join'; break;
+    }
     default: break;
   }
+}
+/** Eigene Chatnachrichten und Aktivitäten entfernen; gibt zurück, wie viele stehen bleiben mussten */
+async function removeOwnPosts() {
+  const uid = meId(); const paths = []; let left = 0;
+  const [chat, feed] = await Promise.all(['chat', 'feed'].map((p) => S.store.once(p).catch(() => null)));
+  for (const [ch, msgs] of Object.entries(chat || {})) for (const [id, x] of Object.entries(msgs || {})) if (x?.uid === uid) paths.push(`chat/${ch}/${id}`);
+  for (const [id, f] of Object.entries(feed || {})) if (f?.uid === uid) paths.push(`feed/${id}`);
+  await Promise.all(paths.map((p) => S.store.remove(p).catch(() => { left++; })));
+  return left;
 }
 async function finishJoinNoTrain() {
   if (!S.j.rules) {

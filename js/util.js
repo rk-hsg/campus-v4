@@ -153,7 +153,14 @@ export function toast(msg, kind = '') {
   setTimeout(() => { el.classList.remove('in'); setTimeout(() => el.remove(), 400); }, 3200);
 }
 
-export const ls = {
+// Führung (?tour=1): alles nur im Arbeitsspeicher, nichts wird gespeichert
+export const TOUR = new URLSearchParams(location.search).get('tour') === '1';
+const mem = new Map();
+export const ls = TOUR ? {
+  get(k, d = null) { return mem.has(k) ? JSON.parse(mem.get(k)) : d; },
+  set(k, v) { mem.set(k, JSON.stringify(v)); },
+  del(k) { mem.delete(k); },
+} : {
   get(k, d = null) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* voll / privat */ } },
   del(k) { try { localStorage.removeItem(k); } catch { /* */ } },

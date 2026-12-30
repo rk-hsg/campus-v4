@@ -60,7 +60,8 @@ function parseTs(s, fallbackDateMs) {
 
 const okCoord = (c) => c && c.x != null && c.y != null && c.x > 45 && c.x < 48.5 && c.y > 5 && c.y < 11.5;
 
-export function lineLabel(t) { return `${t.cat}${t.num && t.num !== '0' ? ' ' + t.num : ''}`; }
+/** Anzeige der Linie; internationale Züge liefert die API mit Nullen davor («RJX 000167») */
+export function lineLabel(t) { const num = String(t.num || '').replace(/^0+/, ''); return `${t.cat}${num ? ' ' + num : ''}`; }
 export const isLong = (t) => LONG_CATS.has(t.cat);
 
 /** Rohdaten einer Fahrt → kompaktes Zugobjekt */

@@ -24,7 +24,7 @@
           "ts"
         ],
         "$msg": {
-          ".write": "auth != null && !data.exists() && newData.child('uid').val() === auth.uid",
+          ".write": "auth != null && ((!data.exists() && newData.child('uid').val() === auth.uid) || (!newData.exists() && data.child('uid').val() === auth.uid))",
           ".validate": "newData.child('text').isString() && newData.child('text').val().length <= 500 && newData.child('name').isString()"
         }
       }
@@ -43,7 +43,7 @@
         "ts"
       ],
       "$id": {
-        ".write": "auth != null && !data.exists()",
+        ".write": "auth != null && (!data.exists() || (!newData.exists() && data.child('uid').val() === auth.uid))",
         ".validate": "newData.child('uid').val() === auth.uid"
       }
     },
