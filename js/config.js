@@ -9,13 +9,13 @@
 // ===========================================================================
 
 export const firebaseConfig = {
-  apiKey: "AIzaSyA1zR0NssCj6P8nCofNwORj1M7vH__kg2w",
-  authDomain: "campus-v2-28596.firebaseapp.com",
-  databaseURL: "https://campus-v2-28596-default-rtdb.europe-west1.firebasedatabase.app",
-  projectId: "campus-v2-28596",
-  storageBucket: "campus-v2-28596.firebasestorage.app",
-  messagingSenderId: "415301599548",
-  appId: "1:415301599548:web:7c7bfcfed04d6c296c1e39"
+  apiKey: "AIzaSyC9imhij03vwhBdJNWk6lLHN1GhV5evnHg",
+  authDomain: "campus-v5.firebaseapp.com",
+  databaseURL: "https://campus-v5-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "campus-v5",
+  storageBucket: "campus-v5.firebasestorage.app",
+  messagingSenderId: "484914402516",
+  appId: "1:484914402516:web:56b9f809f623e668fb5741"
 };
 
 // Einstellungen für die Community (abgeglichen mit schriftlicher Ausarbeitung V24)
