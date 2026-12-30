@@ -50,6 +50,8 @@ const S = {
   deps: { id: null, list: [], at: 0, loading: false },
   ref: new URLSearchParams(location.search).get('ref'),
 };
+// Vorschau: Direktlinks auf Strecke/Profil ohne Konto zeigen ein Beispielprofil (nur im Arbeitsspeicher, kein Firebase)
+const PREVIEW = TOUR && new URLSearchParams(location.search).get('ansicht') === '1';
 const meId = () => S.store?.uid;
 const roleOf = (uid, m) => S.hostOverrides[uid] || m?.role || 'member';
 const me = () => {
@@ -124,7 +126,17 @@ async function boot() {
   setInterval(() => refreshNetwork(), 15000);
   refreshNetwork(true);
   route();
-  if (TOUR) runTour();
+  if (PREVIEW) startPreview(); else if (TOUR) runTour();
+}
+ 
+function startPreview() {
+  const bar = document.createElement('a');
+  bar.href = location.pathname; bar.id = 'preview-bar';
+  bar.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--nav-h) + 18px + var(--safe-b));z-index:900;background:#0d5129;color:#fff;font-size:13px;font-weight:600;padding:9px 16px;border-radius:999px;white-space:nowrap;text-decoration:none;box-shadow:0 6px 20px -6px rgba(0,0,0,.5)';
+  bar.textContent = 'Beispielprofil · Selbst einsteigen →';
+  document.body.appendChild(bar);
+  const el = $(S.route === 'strecke' ? '#warteliste' : S.route === 'profil' ? '.card.gam' : '#none');
+  if (el) setTimeout(() => window.scrollTo(0, el.getBoundingClientRect().top + scrollY - ($('#view header')?.offsetHeight || 0) - 12), 80);
 }
  
 // ------------------------- Live-Netz (SBB) --------------------------------
@@ -238,6 +250,9 @@ function route() {
   const r = raw === 'beamer' ? 'cockpit' : raw; // Alias für bestehende Links
   const known = ['heute', 'karte', 'strecke', 'profil', 'cockpit', 'theorie', 'join', 'einsteigen'];
   let next = known.includes(r) ? r : (me() ? 'heute' : 'join');
+  // Direktlink ohne Konto: Beispielprofil statt Startseite. Karte, Cockpit und Einstieg laufen immer in der normalen App.
+  if (!TOUR && S.membersLoaded && !me() && ['strecke', 'profil'].includes(next)) { location.replace(`${location.pathname}?tour=1&ansicht=1#/${next}`); return; }
+  if (PREVIEW && ['karte', 'cockpit', 'join', 'einsteigen'].includes(next)) { location.replace(`${location.pathname}#/${next === 'einsteigen' ? 'join' : next}`); return; }
   if (!me() && !['join', 'cockpit', 'theorie', 'karte'].includes(next)) next = 'join';
   if (next === 'join' && !S.j) S.j = { step: 0, intent: 'talk', program: PROGRAMS[0], sem: 3 };
   if (next === 'einsteigen' && (!S.j || S.j.mode !== 'board')) {
@@ -784,7 +799,7 @@ function vStrecke() {
       <div class="meter"><span style="width:${pct}%"></span><i style="left:100%"></i></div>
       <p class="muted small">${pct >= 100 ? 'Ziel erreicht – die Strecke trägt sich selbst. Zeit für die nächste Strecke!' : `Noch ${goal - members} bis zur Zielgrösse (ca. 30 % regelmässig aktiv nach 70-20-10). Jede Person mehr macht jede Fahrt wertvoller.`}</p>
       <button class="btn small ghost" data-act="invite">🌉 Mitpendelnde einladen</button>${th('criticalmass')}${th('viral')}${th('marketing')}${th('influencer')}</section>
-    <section class="card">
+    <section class="card" id="warteliste">
       <div class="card-h"><h3>Warteliste für weitere Strecken</h3>${AUSBAU}</div>
       <p class="muted small">Neue Strecken starten erst ab 25 Interessierten (lokale kritische Masse).</p>
       <div class="wl">${WAITLIST_ROUTES.map((r) => {
@@ -1157,7 +1172,7 @@ async function onClick(e) {
     }
     case 'close-sheet': closeSheet(); break;
     case 'alight': await S.store.update(`members/${meId()}`, { board: null }); toast('Ausgestiegen – bis zur nächsten Fahrt!'); break;
-    case 'tour': if (!TOUR) startTour(); break;
+    case 'tour': if (!TOUR || PREVIEW) startTour(); break;
     case 'open-up': await S.store.update(`members/${meId()}`, { intent: 'talk' }); toast('Absicht: Reden. Andere im Zug sehen dich jetzt.', 'ok'); break;
     case 'seat-join': {
       const m = me(); const t = trainFor(m.board.k); const p = pplOn(m.board.k).find((x) => x.id === el.dataset.id);
