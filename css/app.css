@@ -110,7 +110,7 @@ body[data-route="join"] #view, body[data-route="einsteigen"] #view { padding-bot
 .ms:first-child { margin-left: 0; }
 .ms.anon { background: #bbb; box-shadow: 0 0 0 2px #9a9a9a, 0 0 0 3.5px #fff; }
 .ms.more { background: var(--g800); box-shadow: 0 0 0 2px #fff; font-size: 9.5px; }
-.late { color: var(--late); font-weight: 650; font-size: 12px; } .ontime { color: var(--g600); font-size: 12px; }
+.late { color: var(--late); font-weight: 650; font-size: 12px; } .ontime { color: var(--g600); font-size: 12px; } .today .ontime { color: #a9e6c0; }
 .line { display: inline-block; font-size: 12px; font-weight: 800; padding: 2px 7px; border-radius: 6px; margin-right: 4px; vertical-align: 1px; letter-spacing: .01em; }
 .line-long { background: #eb0000; color: #fff; } .line-reg { background: #2d327d; color: #fff; }
 .today .line-long, .today .line-reg { box-shadow: 0 0 0 1.5px rgba(255,255,255,.6); }
