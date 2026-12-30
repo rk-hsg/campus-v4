@@ -346,13 +346,13 @@ function vJoin() {
   let body = '';
   if (j.step === 0) {
     const n = memberCount();
-    body = `<div class="hero" style="padding-top:52px">
+    body = `<div class="hero" style="padding-top:24px">
       <div class="hero-bg"></div>
-      <img src="assets/logo.svg" class="hero-logo" alt="Campus Commuters Logo">
+      <img src="assets/logo.svg" class="hero-logo" alt="Campus Commuters Logo" style="width:104px;height:104px;border-radius:28px;margin:auto 0 18px">
       <h1>Campus Commuters</h1>
-      <p class="slogan">«Aus Pendelzeit wird gemeinsame Zeit.»</p>
+      <p class="slogan" style="margin-bottom:18px">«Aus Pendelzeit wird gemeinsame Zeit.»</p>
       <p class="lead">Sieh, wer aus der HSG in deinem Zug sitzt – und ob die Person <b>reden</b>, <b>lernen</b> oder einfach <b>mitfahren</b> will.</p>
-      <div class="hero-stats"><div><b>${n}</b><small>Mitglieder</small></div><div><b>${countActiveTrains()}</b><small>Züge mit HSG an Bord</small></div><div><b data-clock></b><small>${clock.isLive ? 'live' : 'Szenario'}</small></div></div>
+      <div class="hero-stats" style="margin:22px 0 26px"><div><b>${n}</b><small>Mitglieder</small></div><div><b>${countActiveTrains()}</b><small>Züge mit HSG an Bord</small></div><div><b data-clock></b><small>${clock.isLive ? 'live' : 'Szenario'}</small></div></div>
       <button class="btn big" data-act="j-next">Jetzt einsteigen</button>
       <a class="link" href="#/karte" style="margin-top:16px">Live-Karte ansehen →</a>
       <button class="link" data-act="tour">Rundgang mit den Hosts →</button>
