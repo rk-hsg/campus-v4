@@ -346,10 +346,7 @@ function vJoin() {
   let body = '';
   if (j.step === 0) {
     const n = memberCount();
-    // Beim ersten Öffnen fährt der Zug ein. Die Ansicht wird laufend neu aufgebaut, darum läuft die Animation über einen negativen Versatz weiter.
-    if (S.introAt === undefined) { S.introAt = ls.get('cc_intro') ? null : Date.now(); ls.set('cc_intro', true); }
-    const el = S.introAt ? Date.now() - S.introAt : 9999;
-    body = `<div class="hero">
+    body = `<div class="hero" style="padding-top:52px">
       <div class="hero-bg"></div>
       <img src="assets/logo.svg" class="hero-logo" alt="Campus Commuters Logo">
       <h1>Campus Commuters</h1>
@@ -357,11 +354,8 @@ function vJoin() {
       <p class="lead">Sieh, wer aus der HSG in deinem Zug sitzt – und ob die Person <b>reden</b>, <b>lernen</b> oder einfach <b>mitfahren</b> will.</p>
       <div class="hero-stats"><div><b>${n}</b><small>Mitglieder</small></div><div><b>${countActiveTrains()}</b><small>Züge mit HSG an Bord</small></div><div><b data-clock></b><small>${clock.isLive ? 'live' : 'Szenario'}</small></div></div>
       <button class="btn big" data-act="j-next">Jetzt einsteigen</button>
-      <button class="btn big line" data-act="tour">Rundgang mit den Hosts</button>
-      <a class="link" href="#/karte">Live-Karte ansehen →</a>
-      <button class="htrain" data-act="tour" aria-label="Rundgang mit ${HOSTS.map((h) => h.name).join(', ')} starten" style="--el:-${Math.min(el, 9999)}ms">
-        <span class="ht-body">${HOSTS.map((h, i) => `<span class="ht-win" style="--i:${i}"><img src="assets/hosts/${h.id}.webp" alt=""></span>`).join('')}<span class="ht-nose"></span></span><span class="ht-rail"></span>
-      </button>
+      <a class="link" href="#/karte" style="margin-top:16px">Live-Karte ansehen →</a>
+      <button class="link" data-act="tour">Rundgang mit den Hosts →</button>
       <p class="fine">Demo-Version zur schriftlichen Gruppenarbeit: Die HSG-Verifizierung (@student.unisg.ch) ist übersprungen.</p>
     </div>`;
   } else if (j.step === 1) {
